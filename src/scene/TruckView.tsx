@@ -2,6 +2,7 @@ import { useEffect,useRef,useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {aisleBounds,type Workspace} from '../domain/workspace';
 import {priorityColor} from '../domain/priority';
 import type { Box,Vec,Truck,MoveEvent } from '../domain/model';
 import { truckFrame,boxScenePosition,TRUCK_FRAME } from './truckFrame';
@@ -9,15 +10,15 @@ import truckUrl from '../../Asset/7-5-t-class-box-truck-with-roll-up-door.glb?ur
 import palletUrl from '../../Asset/aws-warehouse/ClutteringC_01.glb?url';
 const COLORS=['#d4aa74','#94bb9b','#c4ae82','#8babb0','#c28a65'];
 export type SceneCapture=()=>{image:string;assetStatus:string;priorityColors:boolean};
-interface Props {initialCoords?:Vec[];captureRef?:{current:SceneCapture|null};boxes:Box[];coords:Vec[];truck:Truck;events:MoveEvent[];step:number;fixed:Record<number,Vec>}
+interface Props {workspace?:Workspace;initialCoords?:Vec[];captureRef?:{current:SceneCapture|null};boxes:Box[];coords:Vec[];truck:Truck;events:MoveEvent[];step:number;fixed:Record<number,Vec>}
 /** 빈 적재함 또는 고정 적재 상태에서 실제 상차 이벤트를 차례로 렌더링한다. SW_Browser_Scene_001 */
-export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initialCoords}:Props) {
+export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initialCoords,workspace}:Props) {
   const host=useRef<HTMLDivElement>(null),api=useRef<{update:()=>void;home:()=>void}|null>(null);
-  const current=useRef({boxes,coords,truck,events,step,fixed,initialCoords,priorityColors:true,exterior:false});
+  const current=useRef({boxes,coords,truck,events,step,fixed,initialCoords,workspace,priorityColors:true,exterior:false});
   const assetRef=useRef('탑차 에셋 로딩 중');
   const [priorityColors,setPriorityColors]=useState(true);
   const [exterior,setExterior]=useState(false),[assetStatus,setAssetStatus]=useState('탑차 에셋 로딩 중'),[error,setError]=useState('');
-  current.current={boxes,coords,truck,events,step,fixed,initialCoords,priorityColors,exterior};assetRef.current=assetStatus;
+  current.current={boxes,coords,truck,events,step,fixed,initialCoords,workspace,priorityColors,exterior};assetRef.current=assetStatus;
   useEffect(()=>{
     const el=host.current!;let alive=true;
     let renderer:THREE.WebGLRenderer;
@@ -47,6 +48,12 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     const floorMaterial=new THREE.MeshStandardMaterial({color:0x818c85,roughness:.95});resources.add(floorMaterial);
     const lineMat=new THREE.LineBasicMaterial({color:0x4c574a,transparent:true,opacity:.4});resources.add(lineMat);
     const activeMaterial=new THREE.LineBasicMaterial({color:0xe36e32}),fixedMaterial=new THREE.LineBasicMaterial({color:0x147c59});resources.add(activeMaterial);resources.add(fixedMaterial);
+    const workerMat=new THREE.MeshBasicMaterial({color:0x3274aa,transparent:true,opacity:.34,depthWrite:false});
+    const zoneMat=new THREE.MeshBasicMaterial({color:0x2c9d84,transparent:true,opacity:.25,depthWrite:false});
+    const pathMat=new THREE.LineBasicMaterial({color:0x2269a8});
+    const pathGeometry=new THREE.BufferGeometry();
+    pathGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));
+    resources.add(workerMat);resources.add(zoneMat);resources.add(pathMat);resources.add(pathGeometry);
     /** 좌표 변경만 반영하며 GLB를 다시 다운로드하지 않는다. */
     const update=()=>{
       cargo.clear();const c=current.current,frame=truckFrame(c.truck),{width:w,depth:d,height:h}=frame;
@@ -55,10 +62,33 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
       const floor=new THREE.Mesh(cube,floorMaterial);floor.scale.set(d,.07,w);floor.position.set((frame.front+frame.rear)/2,frame.floor-.035,0);cargo.add(floor);
       const outline=new THREE.LineSegments(edges,lineMat);outline.scale.set(d,h,w);outline.position.set((frame.front+frame.rear)/2,frame.floor+h/2,0);cargo.add(outline);
       const positions=new Map<number,Vec|null>(c.boxes.map((b,i)=>[b.id,c.initialCoords?.[i]??c.fixed[b.id]??null]));
-      for(const e of c.events.slice(0,c.step))positions.set(e.boxId,e.to);
-      const active=c.events[c.step-1]?.boxId;
+      const staged=new Set<number>();
+      for(const e of c.events.slice(0,c.step)){
+        if(e.kind==='out'&&e.storage){positions.set(e.boxId,e.storage);staged.add(e.boxId);}
+        else {positions.set(e.boxId,e.to);staged.delete(e.boxId);}
+      }
+      const event=c.events[c.step-1],active=event?.boxId;
+      if(c.workspace){
+        const {workerWidth,workerDepth,workerHeight,clearance,storageX,storageY,storageWidth,storageDepth}=c.workspace;
+        const [left,right]=aisleBounds(c.truck,c.workspace);
+        const overlay=(pos:Vec,size:Vec,material:THREE.Material)=>{
+          const mesh=new THREE.Mesh(cube,material);mesh.scale.set(size[1]/100,size[2]/100,size[0]/100);
+          mesh.position.set(...boxScenePosition(frame,pos,size));cargo.add(mesh);
+        };
+        overlay([left,0,0],[right-left,c.truck.depth,2],zoneMat);
+        overlay([storageX,storageY,0],[storageWidth,storageDepth,2],zoneMat);
+        const path=event?.workerPath;
+        if(path?.length){
+          const size:Vec=[workerWidth+2*clearance,workerDepth+2*clearance,workerHeight+clearance];
+          overlay(event.kind==='load'||event.kind==='return'?path.at(-1)!:path[0],size,workerMat);
+          const attribute=pathGeometry.getAttribute('position');
+          path.forEach((p,i)=>attribute.setXYZ(i,...boxScenePosition(frame,p,[size[0],3,size[1]].map((_,j)=>j===0?size[0]:j===1?size[1]:3) as Vec)));
+          attribute.needsUpdate=true;pathGeometry.setDrawRange(0,path.length);pathGeometry.computeBoundingSphere();
+          cargo.add(new THREE.Line(pathGeometry,pathMat));
+        }
+      }
       for(const b of c.boxes){
-        const pos=positions.get(b.id);if(!pos||pos[0]<0)continue;
+        const pos=positions.get(b.id);if(!pos||pos[0]<0&&!staged.has(b.id))continue;
         const group=new THREE.Group();group.scale.set(b.size[1]/100,b.size[2]/100,b.size[0]/100);
         group.position.set(...boxScenePosition(frame,pos,b.size));
         let material=baseMaterials[b.grade];if(c.priorityColors){let priority=priorityMaterials.get(b.priority);if(!priority){priority=new THREE.MeshStandardMaterial({color:priorityColor(b.priority),roughness:.9,map:boxTexture});priorityMaterials.set(b.priority,priority);resources.add(priority);}material=priority;}
@@ -84,6 +114,6 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     const resize=new ResizeObserver(()=>{const width=el.clientWidth,height=el.clientHeight;renderer.setSize(width,height);camera.aspect=width/Math.max(height,1);camera.updateProjectionMatrix();invalidate();});resize.observe(el);
     return()=>{alive=false;api.current=null;if(captureRef)captureRef.current=null;if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);resize.disconnect();controls.removeEventListener('change',invalidate);controls.dispose();for(const r of resources)r.dispose();renderer.dispose();renderer.domElement.remove();};
   },[]);
-  useEffect(()=>{api.current?.update();},[boxes,coords,truck,events,step,fixed,exterior,initialCoords,priorityColors]);
-  return <div className="scene-wrap"><div ref={host} className="scene"/>{error&&<p className="scene-error">{error}</p>}<div className="scene-toolbar"><button onClick={()=>api.current?.home()}>시점 복원</button><button aria-pressed={exterior} onClick={()=>setExterior(x=>!x)}>{exterior?'외벽 숨기기':'외벽 보기'}</button><button aria-pressed={priorityColors} onClick={()=>setPriorityColors(x=>!x)}>{priorityColors?'우선도 색상 켜짐':'우선도 색상 꺼짐'}</button></div><div className="priority-legend" hidden={!priorityColors}><span>1 나중</span><i/><span>5 먼저</span></div><div className="scene-caption"><span><i/> {assetStatus}</span><span>드래그로 회전 · 휠로 확대</span></div></div>;
+  useEffect(()=>{api.current?.update();},[boxes,coords,truck,events,step,fixed,exterior,initialCoords,workspace,priorityColors]);
+  return <div className="scene-wrap"><div ref={host} className="scene"/>{error&&<p className="scene-error">{error}</p>}<div className="scene-toolbar"><button onClick={()=>api.current?.home()}>시점 복원</button><button aria-pressed={exterior} onClick={()=>setExterior(x=>!x)}>{exterior?'외벽 숨기기':'외벽 보기'}</button><button aria-pressed={priorityColors} onClick={()=>setPriorityColors(x=>!x)}>{priorityColors?'우선도 색상 켜짐':'우선도 색상 꺼짐'}</button></div><div className="priority-legend" hidden={!priorityColors}><span>1 먼저</span><i/><span>5 나중</span></div><div className="scene-caption"><span><i/> {assetStatus}</span><span>드래그로 회전 · 휠로 확대</span></div></div>;
 }

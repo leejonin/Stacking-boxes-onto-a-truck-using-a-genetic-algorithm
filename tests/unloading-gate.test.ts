@@ -2,16 +2,20 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import {Engine,finishGeneration} from '../src/ga/engine';
 import {DEFAULT_SETTINGS,DEFAULT_WEIGHTS,type Box,type Individual,type Vec} from '../src/domain/model';
 import {simulate} from '../src/simulation/unload';
-const input:Box[]=[{id:1,size:[20,20,20],weight:2,priority:5,grade:0},{id:2,size:[20,20,20],weight:3,priority:1,grade:1}],truck={width:20,depth:40,height:20},blocked:Vec[]=[[0,20,0],[0,0,0]];
+const input:Box[]=[{id:1,size:[20,20,20],weight:2,priority:1,grade:0},{id:2,size:[20,20,20],weight:3,priority:5,grade:1}],truck={width:20,depth:40,height:20},blocked:Vec[]=[[0,20,0],[0,0,0]];
 function engine(){const e=new Engine(structuredClone(input),truck,{...DEFAULT_SETTINGS,population:3,tournament:3,mutation:.3},DEFAULT_WEIGHTS);e.priorityUnloading=true;return e;}
 function completed(p:Individual){assert.equal(p.evaluation.loaded,2);assert.equal(p.evaluation.unloadedIds.length,0);assert.equal(p.unloading!.valid,true);assert.equal(p.unloading!.delivered,2);assert.deepEqual(p.unloadOrder,[1,2]);}
-test('빨간차 목표처럼 P5 경로를 막은 P1의 임시 이동·복귀만2회6kg 감점하고 전량하차한다',()=>{
+test('빨간차 목표처럼 P1 경로를 막은 P5의 임시 이동·복귀만2회6kg 감점하고 전량하차한다',()=>{
  const e=engine(),p=e.evaluate(blocked,[],'방해 배치',false,[1,2])!;completed(p);assert.equal(p.evaluation.moves,0);assert.equal(p.unloading!.moves,2);assert.equal(p.unloading!.mass,6);assert.equal(p.score,94);
  const replay=simulate(input,p.evaluation.finalCoords,truck,true,true);assert.deepEqual(replay.events.map(x=>[x.kind,x.boxId]),[['out',2],['deliver',1],['return',2],['deliver',2]]);assert.equal(replay.delivered,2);assert.equal(replay.events[1].moves,1);assert.equal(replay.events[3].moves,2);
  const good=e.evaluate([[0,0,0],[0,20,0]],[],'자유 경로',false,[2,1])!;assert.equal(good.unloading!.moves,0);assert.equal(good.score,120);
 });
-test('같은 우선도는ID순으로 모두 배송하고 마지막까지 완료해야유효하다',()=>{
- const same=input.map(b=>({...b,priority:5})),ev=simulate(same,blocked,truck,true,true);assert.equal(ev.valid,true);assert.equal(ev.delivered,2);assert.deepEqual(ev.events.filter(x=>x.kind==='deliver').map(x=>x.boxId),[1,2]);
+test('같은 우선도에서 가벼운 아래 상자를 먼저 배송하며 9kg 반출·복귀를 합산한다',()=>{
+ const same=input.map(b=>({...b,priority:3,weight:b.id===1?9:2}));
+ const ev=simulate(same,[[0,0,20],[0,0,0]],{...truck,height:40},true,true);
+ assert.equal(ev.valid,true,ev.reason);assert.equal(ev.delivered,2);
+ assert.deepEqual(ev.events.map(x=>[x.kind,x.boxId]),[['out',1],['deliver',2],['return',1],['deliver',1]]);
+ assert.equal(ev.moves,2);assert.equal(ev.mass,18);
 });
 test('미하차·잘못된순서·실패·기록없는 고득점개체는 엘리트와부모풀에서제외한다',()=>{
  const e=engine(),good=e.evaluate(blocked,[],'기준',false,[1,2])!;

@@ -30,7 +30,7 @@ export function ResultExport({snapshot}:{snapshot:ResultSnapshot|null}) {
    }else{
     // 데이터는 생략·축약하지 않는다. 선택 범위와 완료 시 선택 상태를 함께 명시한다.
     files.push({name:'result.json',bytes:bytes(JSON.stringify({...s,history:gs,scene:{...s.scene,image:undefined},exportRange:{from:gs[0].number,to:gs.at(-1)!.number}},null,2))});
-    files.push({name:'안내.txt',bytes:bytes(`LOADLAB 확정 결과\n완료(UTC): ${s.completedAt}\n세대 범위: ${gs[0].number}–${gs.at(-1)!.number}\n각 이미지의 메타데이터·축·범례를 확인하세요. 공급 회차와 가중치 버전 사이에서는 추세선을 끊습니다.\n로드맵은 전체 개체를 분할하며 페이지 밖 부모 ID도 표기합니다.\n하차 재이동(우선도 평가 시)·적재 추이는 각 세대 최고 점수 개체 기준입니다.\n3D는 완료 당시 선택 개체의 재생 단계와 카메라 시점이며 범위 선택에 따라 바뀌지 않습니다.\n3D 캡처: ${s.scene.image?'포함':s.scene.error||'없음'}\n우선도는 큰 수치 먼저, 동점은 ID순이며 상자별 우선도표도 포함합니다.\nresult.json에는 실제 상자·좌표·부모·순서·설정·완료 시각·선택 단계가 포함됩니다.\n`)});
+    files.push({name:'안내.txt',bytes:bytes(`LOADLAB 확정 결과\n완료(UTC): ${s.completedAt}\n세대 범위: ${gs[0].number}–${gs.at(-1)!.number}\n각 이미지의 메타데이터·축·범례를 확인하세요. 공급 회차와 가중치 버전 사이에서는 추세선을 끊습니다.\n로드맵은 전체 개체를 분할하며 페이지 밖 부모 ID도 표기합니다.\n하차 재이동(우선도 평가 시)·적재 추이는 각 세대 최고 점수 개체 기준입니다.\n3D는 완료 당시 선택 개체의 재생 단계와 카메라 시점이며 범위 선택에 따라 바뀌지 않습니다.\n3D 캡처: ${s.scene.image?'포함':s.scene.error||'없음'}\n하차 규칙은 결과 이미지와 result.json에서 확인할 수 있습니다. 상자별 우선도표도 포함합니다.\nresult.json에는 실제 상자·좌표·부모·순서·설정·완료 시각·선택 단계가 포함됩니다.\n`)});
     setProgress(`${files.length}개 파일 ZIP 구성 중`);await new Promise(resolve=>setTimeout(resolve,0));download(new Blob([zipStore(files) as BlobPart],{type:'application/zip'}),`${prefix}.zip`);
    }
    setProgress('다운로드 파일을 생성했습니다. 브라우저 다운로드 목록을 확인하세요.');

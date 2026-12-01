@@ -1,12 +1,13 @@
 import {type Box,type Vec,type Truck,type Evaluation,type MoveEvent,type Weights,Random} from '../domain/model';
 import {type Placed,validateLayout,blockers,supported,fits,interval,randomPosition} from '../domain/packing';
 import {priorityOrder} from '../domain/priority';
+import type {Workspace} from '../domain/workspace';
 import {priorityUnloadSteps} from './priorityUnload';
 
 /** 고정된 우선도 순 하차. 상자 사이에 yield하여 큰 입력도 중단 명령을 처리한다.
  * recover=true는 복귀 실패 시 추가 적재물을 꺼내 안전하게 다시 싣고 그 비용도 기록한다. */
-export function* simulateSteps(boxes:Box[],coords:Vec[],truck:Truck,trace=true,recover=false):Generator<void,Evaluation,void> {
- if(recover)return yield* priorityUnloadSteps(boxes,coords,truck,trace);
+export function* simulateSteps(boxes:Box[],coords:Vec[],truck:Truck,trace=true,recover=false,workspace?:Workspace):Generator<void,Evaluation,void> {
+ if(recover||workspace)return yield* priorityUnloadSteps(boxes,coords,truck,trace,workspace);
  const reason=validateLayout(boxes,coords,truck),result:Evaluation={valid:!reason,reason:reason??'',moves:0,mass:0,delivered:0,events:[]};
  if(reason)return result;
  let remaining:Placed[]=boxes.map((box,i)=>({box,pos:[...coords[i]]}));const delivered=new Set<number>(),rng=new Random(0);
@@ -48,8 +49,8 @@ export function* simulateSteps(boxes:Box[],coords:Vec[],truck:Truck,trace=true,r
  return result;
 }
 /** 동기 테스트·화면 재생은 동일한 하차 생성기를 끝까지 실행한다. */
-export function simulate(boxes:Box[],coords:Vec[],truck:Truck,trace=true,recover=false):Evaluation {
- const it=simulateSteps(boxes,coords,truck,trace,recover);let r=it.next();while(!r.done)r=it.next();return r.value;
+export function simulate(boxes:Box[],coords:Vec[],truck:Truck,trace=true,recover=false,workspace?:Workspace):Evaluation {
+ const it=simulateSteps(boxes,coords,truck,trace,recover,workspace);let r=it.next();while(!r.done)r=it.next();return r.value;
 }
 /** PPT 기준 100 - 10×횟수 - 1×중량. 무효 배치는 선택할 수 없다. */
 export function fitness(e:Pick<Evaluation,'valid'|'moves'|'mass'>,weights:Weights):number{return e.valid?Math.round((weights.base-weights.moves*e.moves-weights.mass*e.mass)*100)/100:-Infinity;}

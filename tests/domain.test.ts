@@ -27,17 +27,17 @@ test('밑면 합집합 지지: 두 받침은 허용, 가운데 빈틈은 거부'
  assert.equal(supported(top,[{box:box(1,1,2,[19,20,20]),pos:[0,0,0]},{box:box(2,1,2,[19,20,20]),pos:[21,0,0]}]),false);
 });
 test('직선 하차의 손계산: 방해 2kg 상자 왕복=2회·4kg·76점',()=>{
- const b=[box(1,1),box(2,5,3)],e=simulate(b,[[0,0,0],[0,40,0]],truck);
+ const b=[box(1,5),box(2,1,3)],e=simulate(b,[[0,0,0],[0,40,0]],truck);
  assert.ok(e.valid,e.reason);assert.equal(e.moves,2);assert.equal(e.mass,4);assert.equal(fitness(e,DEFAULT_WEIGHTS),76);assert.equal(e.delivered,2);
  assert.deepEqual(e.events.map(x=>x.kind),['out','deliver','return','deliver']);
  const good=simulate(b,[[0,40,0],[0,0,0]],truck);assert.equal(good.moves,0);assert.equal(fitness(good,DEFAULT_WEIGHTS),100);
  assert.equal(fitness(e,{base:100,moves:100,mass:10}),-140);
 });
 test('위에 있는 상자는 먼저 내려놓고 바닥 상자 배송 뒤 유효 위치로 복귀',()=>{
- const b=[box(1,5),box(2,1,4)],e=simulate(b,[[0,0,0],[0,0,20]],truck);
+ const b=[box(1,1),box(2,5,4)],e=simulate(b,[[0,0,0],[0,0,20]],truck);
  assert.ok(e.valid,e.reason);assert.equal(e.moves,2);assert.equal(e.mass,8);assert.equal(e.events[0].boxId,2);assert.equal(e.events[2].to?.[2],0);
 });
-test('동일 우선도는 ID 순서로 최종 배송하며 원본 좌표를 변경하지 않는다',()=>{
+test('동일 우선도·중량은 ID 순서로 최종 배송하며 원본 좌표를 변경하지 않는다',()=>{
  const b=[box(2,2),box(1,2)],c:Vec[]=[[0,40,0],[0,0,0]],copy=structuredClone(c),e=simulate(b,c,truck);
  assert.deepEqual(e.events.filter(x=>x.kind==='deliver').map(x=>x.boxId),[1,2]);assert.deepEqual(c,copy);
 });

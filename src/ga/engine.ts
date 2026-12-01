@@ -5,6 +5,8 @@ import {simulateSteps} from '../simulation/unload';
 import {priorityFitness} from '../simulation/objective';
 import { Random,validateConfig,type Box,type Vec,type Truck,type Weights,type Settings,type Individual,type Generation } from '../domain/model';
 import { pack,packSteps,randomPosition,loadingOrder,partitionPack,validateLayout } from '../domain/packing';
+import {inAisle,validateWorkspace,type Workspace} from '../domain/workspace';
+import {workspacePack} from '../domain/workspacePacking';
 import { simulateLoading,loadingFitness,completeSupportOrder } from '../simulation/loading';
 
 /** 좌표 기반 GA의 집단·난수·평가 예산을 관리한다. SW_Browser_Evolution_001 */
@@ -16,9 +18,10 @@ export class Engine {
   seedLayout:Vec[]|undefined;
   requireFullAllocation=false;
   priorityUnloading=false;
+  private constraintReason='';
   allocationProgress={ready:0,attempts:0,mostLoaded:0};
-  constructor(public boxes:Box[],public truck:Truck,public settings:Settings,public weights:Weights,public fixed:Record<number,Vec>={},public requireLoading=false) {
-    validateConfig(boxes,truck,settings,weights); this.rng=new Random(settings.seed);
+  constructor(public boxes:Box[],public truck:Truck,public settings:Settings,public weights:Weights,public fixed:Record<number,Vec>={},public requireLoading=false,public workspace?:Workspace) {
+    validateConfig(boxes,truck,settings,weights);if(workspace)validateWorkspace(workspace,truck); this.rng=new Random(settings.seed);
   }
   /** 주어진 부모 풀(생략하면 현재 집단)에서 토너먼트로 선택한다. 음수 점수도 그대로 비교한다. */
   select(pool=this.population):Individual {
@@ -50,7 +53,8 @@ export class Engine {
     const loadOrder=cross?[...prefix,...b.loadOrder.filter(id=>!prefix.includes(id))]:[...a.loadOrder];
     if(loadOrder.length>1&&this.rng.next()<this.settings.mutation){const i=this.rng.int(0,loadOrder.length-1),j=this.rng.int(0,loadOrder.length-1);[loadOrder[i],loadOrder[j]]=[loadOrder[j],loadOrder[i]];mutated=true;}
     // 유효한 복제·교차 좌표는 그대로 보존한다. 복구가 필요한 자식만 다시 구획화한다.
-    const result=useRepair?(validateLayout(this.boxes,coords,this.truck)?this.rescuePack(coords):{coords,repaired:false,loadOrder:this.boxes.map((b,i)=>({id:b.id,back:coords[i][1]+b.size[1],z:coords[i][2]})).sort((a,b)=>b.back-a.back||a.z-b.z).map(b=>b.id)}):pack(this.boxes,this.truck,this.rng,coords,this.fixed,true,this.requireFullAllocation);
+    const repair=()=>this.workspace?{...workspacePack(this.boxes,this.truck,this.workspace,this.rng,this.fixed),repaired:true}:this.rescuePack(coords);
+    const result=useRepair?(validateLayout(this.boxes,coords,this.truck)?repair():{coords,repaired:false,loadOrder:this.boxes.map((b,i)=>({id:b.id,back:coords[i][1]+b.size[1],z:coords[i][2]})).sort((a,b)=>b.back-a.back||a.z-b.z).map(b=>b.id)}):pack(this.boxes,this.truck,this.rng,coords,this.fixed,true,this.requireFullAllocation);
     if(!result)return null;
     return {...result,loadOrder,...(useRepair?{repairOrder:result.loadOrder}:{}),parents:cross?[a.id,b.id]:[a.id],operation:(cross?(mutated?'교차·변이':'교차'):(mutated?'변이':'선택 복제'))+(useRepair&&result.repaired?'·구획 복구':'')};
   }
@@ -67,12 +71,12 @@ export class Engine {
   *evaluateSteps(coords:Vec[],parents:string[],operation:string,repaired:boolean,loadOrder=this.boxes.map(b=>b.id)):Generator<void,Individual|null,void> {
     this.evaluations++;
     if((this.requireFullAllocation||this.priorityUnloading)&&!completeSupportOrder(this.boxes,coords,loadOrder,this.fixed))return null;
-    const {events:_,...evaluation}=simulateLoading(this.boxes,coords,this.truck,loadOrder,this.fixed,false);
-    if(!evaluation.valid)return null;
+    const {events:_,...evaluation}=simulateLoading(this.boxes,coords,this.truck,loadOrder,this.fixed,false,this.workspace);
+    if(!evaluation.valid){if(this.workspace)this.constraintReason=evaluation.reason;return null;}
     this.allocationProgress.mostLoaded=Math.max(this.allocationProgress.mostLoaded,evaluation.loaded);
     if((this.requireFullAllocation||this.priorityUnloading)&&evaluation.loaded!==this.boxes.length)return null;
-    const extra=this.priorityUnloading?yield* simulateSteps(this.boxes,evaluation.finalCoords,this.truck,false,true):null;
-    if(extra&&(!extra.valid||extra.delivered!==this.boxes.length))return null;
+    const extra=this.priorityUnloading?yield* simulateSteps(this.boxes,evaluation.finalCoords,this.truck,false,true,this.workspace):null;
+    if(extra&&(!extra.valid||extra.delivered!==this.boxes.length)){if(this.workspace)this.constraintReason=extra.reason;return null;}
     const unloading=extra?{valid:extra.valid,reason:extra.reason,moves:extra.moves,mass:extra.mass,delivered:extra.delivered}:undefined;
     return {...(unloading?{unloading,unloadOrder:priorityOrder(this.boxes).map(b=>b.id)}:{}),id:`g${this.generation+1}-i${++this.serial}`,generation:this.generation+1,parents,operation,repaired,coords,loadOrder,evaluation,score:unloading?priorityFitness(evaluation,unloading,this.weights):loadingFitness(evaluation,this.weights),version:this.version};
   }
@@ -99,22 +103,27 @@ export class Engine {
       this.allocationProgress.ready=next.length;this.allocationProgress.mostLoaded=best.evaluation.loaded;
     }
     while(next.length<this.settings.population) {
-      if(++attempts>this.settings.population*120) throw Error(`${this.priorityUnloading?'전량 상차·우선순 전량 하차':'할당'} 조건을 만족하는 유효 집단을 생성하지 못했습니다 (${next.length}/${this.settings.population}). 현재 세대는 유지됩니다. 초기화 후 입력·적재함·고정 배치를 확인하세요.`);
+      if(++attempts>this.settings.population*120) throw Error(`${this.priorityUnloading?'전량 상차·우선순 전량 하차':'할당'} 조건을 만족하는 유효 집단을 생성하지 못했습니다 (${next.length}/${this.settings.population}). 현재 세대는 유지됩니다. 초기화 후 입력·적재함·고정 배치를 확인하세요.${this.constraintReason?' 최근 제약 위반: '+this.constraintReason:''}`);
       this.allocationProgress.attempts=attempts;
-      const child=hasParents?this.offspring(parents):null;
+      const workspaceCandidate=this.workspace&&(!hasParents||attempts%3===0)?workspacePack(this.boxes,this.truck,this.workspace,this.rng,this.fixed):null;
+      const child=hasParents&&!workspaceCandidate?this.offspring(parents):null;
       // 최초 시도가 실패해 완전 후보가 하나도 없을 때만 초기화 전략을 전환한다.
       // 기존 초기 집단이 바로 생성되는 입력은 후보·난수 순서를 그대로 유지한다.
       rescueInitial ||= !hasParents&&mustLoad&&attempts>1&&!next.length&&!Object.keys(this.fixed).length;
       const rescue=rescueInitial;
       if(rescue)this.partitionMode=true;
-      const candidate=hasParents?child:rescue?this.rescuePack():(yield* packSteps(this.boxes,this.truck,this.rng,attempts===1?this.seedLayout:undefined,this.fixed,true,mustLoad,mustLoad));
+      const candidate=workspaceCandidate??(hasParents?child:rescue?this.rescuePack():(yield* packSteps(this.boxes,this.truck,this.rng,attempts===1?this.seedLayout:undefined,this.fixed,true,mustLoad,mustLoad)));
       if(candidate) {
         this.allocationProgress.mostLoaded=Math.max(this.allocationProgress.mostLoaded,candidate.coords.filter(p=>p[0]>=0).length);
         let p=yield* this.evaluateSteps(candidate.coords,child?.parents??[],child?.operation??(rescue?'초기 구획 배치':'초기 무작위'),candidate.repaired,child?.loadOrder??candidate.loadOrder??this.rng.shuffle(this.boxes.map(b=>b.id)));
         // 완전 적재가 가능한 좌표라면 순서 유전자 복구도 시도한다. 평가기는 주어진 순서를 그대로 실행한다.
         if(!p&&mustLoad&&candidate.coords.every(v=>v[0]>=0)){
           const order=child?.repairOrder??loadingOrder(this.boxes,candidate.coords,this.truck,this.fixed)??(this.priorityUnloading&&!Object.keys(this.fixed).length?dependencyLoadingOrder(this.boxes,candidate.coords):null);
-          if(order)p=yield* this.evaluateSteps(candidate.coords,child?.parents??[],`${child?.operation??'초기 무작위'}·상차순서 복구`,candidate.repaired,[...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...order]);
+          if(order){
+            const aisleById=new Map(this.workspace?this.boxes.map((box,i)=>[box.id,inAisle(box,candidate.coords[i],this.truck,this.workspace!)]):[]);
+            const sorted=order.filter(id=>!this.fixed[id]).sort((a,b)=>Number(aisleById.get(a)??false)-Number(aisleById.get(b)??false));
+            p=yield* this.evaluateSteps(candidate.coords,child?.parents??[],`${child?.operation??'초기 무작위'}·상차순서 복구`,candidate.repaired,[...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...sorted]);
+          }
         }
         if(p&&(!this.priorityUnloading||this.completedUnloading(p,order))) {this.diverseFailures=0;next.push(p);accepted++;this.allocationProgress.ready=next.length;}
       }

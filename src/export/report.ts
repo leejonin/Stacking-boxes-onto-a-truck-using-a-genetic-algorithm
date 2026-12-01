@@ -1,11 +1,12 @@
 import {effectiveCrossover} from '../domain/ranges';
-import {priorityOrder,priorityColor} from '../domain/priority';
+import {priorityColor} from '../domain/priority';
+import type {Workspace} from '../domain/workspace';
 import type {Generation,Individual,Settings,Truck,Weights,MoveEvent,Box,Vec} from '../domain/model';
 
 /** 완료 버튼 시점에만 생성하는 불변 내보내기 자료. SW_Browser_ResultExport_001 */
 export interface ResultSnapshot {
- schema:1; objective?:'priority-unload'; completedAt:string; history:Generation[]; selected:Individual|null;
- truck:Truck; settings:Settings; inputSeed:number; batchCount:number; automatic:boolean;
+ schema:1; objective?:'priority-unload'; unloadRule?:string; completedAt:string; history:Generation[]; selected:Individual|null;
+ truck:Truck; settings:Settings; workspace?:Workspace; inputSeed:number; batchCount:number; automatic:boolean;
  weights:Record<number,Weights>; scene:{mode?:'loading'|'unloading';priorityColors?:boolean;initialCoords?:Vec[];image:string|null;step:number;totalSteps:number;events:MoveEvent[];boxes:Box[];fixed:Record<number,Vec>;assetStatus:string;error:string};
 }
 export interface Graphic {name:string;svg:string;width:number;height:number}
@@ -25,13 +26,16 @@ const line=(x1:number,y1:number,x2:number,y2:number,color=C.line,extra='')=>`<li
 const date=(s:ResultSnapshot)=>new Date(s.completedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' KST';
 const cost=(p:Individual)=>p.unloading??p.evaluation;
 const priorityResult=(s:ResultSnapshot)=>s.objective==='priority-unload'||!!s.selected?.unloading;
+/** 이전 결과는 당시의 기존 규칙으로 표시한다. */
+export const snapshotUnloadRule=(s:ResultSnapshot)=>s.unloadRule??'우선도 5부터 · 같은 우선도는 ID 오름차순';
 function metadata(s:ResultSnapshot,gs:Generation[]):string[] {
  const costLabel=priorityResult(s)?'하차재이동':'재배치';
  const versions=[...new Set(gs.map(g=>g.version))],seeds=[...new Set(gs.filter(g=>g.settings).map(g=>`R${g.round??1}: ${g.settings!.seed}`))];
  const seedLines:string[]=[];for(let i=0;i<seeds.length;i+=6)seedLines.push('범위 내 회차별 GA seed | '+seeds.slice(i,i+6).join(' · '));
- return [...(priorityResult(s)?['목적: 우선도 순 하차 재이동 최소화 | 5 먼저 → 1 나중 | 동점: ID 오름차순']:[]),`완료 ${date(s)} | 세대 ${gs[0]?.number??0}–${gs.at(-1)?.number??0} | 공급 회차 ${[...new Set(gs.map(g=>g.round??1))].join(', ')}`,
+ return [...(priorityResult(s)?[`목적: 우선도 순 하차 재이동 최소화 | ${snapshotUnloadRule(s)}`]:[]),`완료 ${date(s)} | 세대 ${gs[0]?.number??0}–${gs.at(-1)?.number??0} | 공급 회차 ${[...new Set(gs.map(g=>g.round??1))].join(', ')}`,
  `짐칸 ${s.truck.width}×${s.truck.depth}×${s.truck.height} cm | 회당 할당 ${s.batchCount}개 | ${s.automatic?'자동 공급':'고정 입력'} | 입력 seed ${s.inputSeed}`,
  `집단 ${s.settings.population} | 교차 입력 ${s.settings.crossover} (실제 ${effectiveCrossover(s.settings.crossover)*100}%) | 변이 ${s.settings.mutation} | k=${s.settings.tournament} | 최초 GA seed ${s.settings.seed} | 회차당 ${s.settings.generations}세대`,
+ ...(s.workspace?[`작업 공간 | 작업자 ${s.workspace.workerWidth}×${s.workspace.workerDepth}×${s.workspace.workerHeight}cm | 여유 ${s.workspace.clearance}cm | 중앙 ${s.workspace.aisleWidth}cm | 간격 ${s.workspace.maxGap}cm`]:[]),
  ...seedLines,...versions.map(v=>{const w=s.weights[v];return w?`가중치 v${v}: ${w.base}×적재율 + ${w.space??20}×공간집중도 − ${w.moves}×${costLabel}횟수 − ${w.mass}×${costLabel}kg`:`가중치 v${v}: 기록 없음 (추정하지 않음)`;})];
 }
 function frame(s:ResultSnapshot,gs:Generation[],title:string,width:number,bodyHeight:number,body:(top:number)=>string,notes:string[]=[]):Graphic {
@@ -115,7 +119,7 @@ export function sceneGraphic(s:ResultSnapshot):Graphic {
   let out=text(40,top+30,`${p.id} | ${p.generation}세대 | 점수 ${fmt(p.score)} | 최종 적재 ${p.evaluation.loaded}개 | ${priorityResult(s)?'하차 재이동':'상차 재배치'} ${cost(p).moves}회 / ${fmt(cost(p).mass)}kg`,19);
   out+=text(40,top+62,`${s.scene.mode==='unloading'?'우선도 하차':'상차'} 재생 단계 ${s.scene.step}/${s.scene.totalSteps} · 위 수치는 개체 최종 평가, 아래 이미지는 현재 단계`,16,C.muted);
   out+=text(40,top+90,s.scene.assetStatus+(s.scene.priorityColors?' | 색상: 우선도 1 파랑 → 5 빨강':''),15,C.muted);
-  if(s.scene.priorityColors)out+=`<defs><linearGradient id="priority-scale"><stop offset="0" stop-color="${priorityColor(1)}"/><stop offset="50%" stop-color="${priorityColor(3)}"/><stop offset="100%" stop-color="${priorityColor(5)}"/></linearGradient></defs><rect x="1160" y="${top+78}" width="280" height="12" rx="6" fill="url(#priority-scale)"/>`+text(1100,top+89,'1 나중',13,C.muted)+text(1450,top+89,'5 먼저',13,C.muted);
+  if(s.scene.priorityColors)out+=`<defs><linearGradient id="priority-scale"><stop offset="0" stop-color="${priorityColor(1)}"/><stop offset="50%" stop-color="${priorityColor(3)}"/><stop offset="100%" stop-color="${priorityColor(5)}"/></linearGradient></defs><rect x="1160" y="${top+78}" width="280" height="12" rx="6" fill="url(#priority-scale)"/>`+text(1100,top+89,s.unloadRule?'1 먼저':'1 나중',13,C.muted)+text(1450,top+89,s.unloadRule?'5 나중':'5 먼저',13,C.muted);
   out+=`<image href="${s.scene.image}" x="40" y="${top+115}" width="1520" height="850" preserveAspectRatio="xMidYMid meet"/>`;return out;
  },['상자 ID·치수·좌표·순서·이벤트와 현재 단계는 함께 제공되는 JSON 원자료를 확인하세요.']);
 }
@@ -130,9 +134,11 @@ export function graphics(s:ResultSnapshot,gs:Generation[],kind:GraphicKind):Grap
 /** 완료 당시 선택 개체의 실제 상자 입력과 배송 순위를 분할 출력한다. */
 function priorityTables(s:ResultSnapshot):Graphic[]{
  if(!s.selected)throw Error('선택 개체가 없습니다.');
- const selected=s.selected,g=s.history.find(g=>g.number===selected.generation)!,boxes=g.boxes??s.scene.boxes,ordered=priorityOrder(boxes),pages:Graphic[]=[];
+ const selected=s.selected,g=s.history.find(g=>g.number===selected.generation)!,boxes=g.boxes??s.scene.boxes,pages:Graphic[]=[];
+ const byId=new Map(boxes.map(box=>[box.id,box]));
+ const ordered=selected.unloadOrder?selected.unloadOrder.map(id=>byId.get(id)!):[...boxes].sort((a,b)=>b.priority-a.priority||a.id-b.id);
  for(let offset=0;offset<ordered.length;offset+=30){const chunk=ordered.slice(offset,offset+30);pages.push(frame(s,[{...g,version:selected.version}],`상자별 우선도·하차 순위 ${offset+1}–${offset+chunk.length}`,1600,110+chunk.length*36,top=>{
-  let out=text(40,top+30,`${selected.id} | ${selected.generation}세대 | 큰 우선도 먼저 · 동점 ID순 | 좌표는 하차 시작 전 적재 완료 위치 (cm)`,18);
+  let out=text(40,top+30,`${selected.id} | ${selected.generation}세대 | 좌표는 하차 시작 전 적재 완료 위치 (cm)`,18);
   const xs=[40,170,340,510,900,1130];['하차 순위','상자 ID','우선도','크기 (cm)','중량 (kg)','적재 완료 좌표'].forEach((v,i)=>out+=text(xs[i],top+75,v,16,C.muted));
   chunk.forEach((b,k)=>{const index=boxes.findIndex(a=>a.id===b.id),values=[offset+k+1,'#'+b.id,b.priority,b.size.join(' × '),b.weight,selected.evaluation.finalCoords[index]?.join(', ')??'미적재'],y=top+112+k*36;out+=line(40,y+10,1560,y+10)+`<rect x="320" y="${y-14}" width="8" height="18" fill="${priorityColor(b.priority)}"/>`;values.forEach((v,i)=>out+=text(xs[i],y,v,16));});return out;
  },['세대 범위 선택과 무관하게 완료 당시 선택 개체의 상자 명세를 출력합니다. 원자료와 실제 하차 이벤트는 JSON에 포함됩니다.']));}return pages;

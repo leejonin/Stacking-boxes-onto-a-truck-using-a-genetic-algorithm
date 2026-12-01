@@ -8,7 +8,7 @@ import {simulate} from '../src/simulation/unload';
 import {priorityFitness} from '../src/simulation/objective';
 import {priorityOrder} from '../src/domain/priority';
 import {validateLayout,blockers,fits,type Placed} from '../src/domain/packing';
-const boxes:Box[]=[{id:1,size:[20,20,20],weight:2,priority:5,grade:0},{id:2,size:[20,20,20],weight:3,priority:1,grade:1}];
+const boxes:Box[]=[{id:1,size:[20,20,20],weight:2,priority:1,grade:0},{id:2,size:[20,20,20],weight:3,priority:5,grade:1}];
 /** 실제 하차 재생의 모든 전이를 검사한다. 겹침·지지·입구 경로·중복 배송·횟수/중량을 확인한다. */
 export function checkReplay(input:Box[],p:Individual,truck=DEFAULT_TRUCK):number {
  const ev=simulate(input,p.evaluation.finalCoords,truck,true,true);assert.equal(ev.valid,true,ev.reason);
