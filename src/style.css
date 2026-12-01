@@ -28,3 +28,5 @@
 .input-warning{color:#9a4319;background:#fff4df;border:1px solid #e7bb74;border-radius:8px;padding:10px 12px;font-size:13px;}
 
 .field-warning{color:#97521d;font-size:12px;line-height:1.5;}
+
+.workspace-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 8px}.workspace-legend span{white-space:nowrap}.workspace-legend i{border-radius:1px;background:#2c9d84}.workspace-legend span+span i{background:#ca803e}

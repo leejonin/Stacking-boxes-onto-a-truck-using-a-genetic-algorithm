@@ -1,6 +1,6 @@
 import {CONFIG_RANGES as R,normalizeNumber,validateWebConfig,effectiveCrossover} from '../domain/ranges';
 import { useEffect,useMemo,useRef,useState } from 'react';
-import { MIN_BOXES,MAX_BOXES,normalizeBoxCount,resolveBoxInput,DEFAULT_SETTINGS,DEFAULT_TRUCK,DEFAULT_WEIGHTS,GRADES,generateBoxes,type Box,type Vec,type Truck,type Settings,type Weights,type Individual,type Generation } from '../domain/model';
+import { MIN_BOXES,MAX_BOXES,normalizeBoxCount,resolveBoxInput,DEFAULT_BOX_INPUT,DEFAULT_SETTINGS,DEFAULT_TRUCK,DEFAULT_WEIGHTS,GRADES,generateBoxes,type Box,type Vec,type Truck,type Settings,type Weights,type Individual,type Generation } from '../domain/model';
 import {priorityOrder,priorityColor,PRIORITY_RULE} from '../domain/priority';
 import {simulate as simulateUnloading} from '../simulation/unload';
 import { simulateLoading } from '../simulation/loading';
@@ -32,14 +32,14 @@ const workspaceFields: [keyof Workspace,string][] = [
 ];
 /** GA의 계산·세대 선택·3D 재생과 설정 적용을 연결하는 로컬 웹 진입점. */
 export function App() {
-  const [count,setCount]=useState(20),[countWarning,setCountWarning]=useState(''),[inputSeed,setInputSeed]=useState(2026),[boxes,setBoxes]=useState<Box[]>(()=>generateBoxes(20,2026));
+  const [count,setCount]=useState<number>(DEFAULT_BOX_INPUT.count),[countWarning,setCountWarning]=useState(''),[inputSeed,setInputSeed]=useState<number>(DEFAULT_BOX_INPUT.seed),[boxes,setBoxes]=useState<Box[]>(()=>generateBoxes(DEFAULT_BOX_INPUT.count,DEFAULT_BOX_INPUT.seed));
   const [truck,setTruck]=useState<Truck>({...DEFAULT_TRUCK}),[settings,setSettings]=useState<Settings>({...DEFAULT_SETTINGS}),[weights,setWeights]=useState<Weights>({...DEFAULT_WEIGHTS});
-  const [useWorkspace,setUseWorkspace]=useState(false),[workspace,setWorkspace]=useState<Workspace>({...DEFAULT_WORKSPACE});
+  const [useWorkspace,setUseWorkspace]=useState(true),[workspace,setWorkspace]=useState<Workspace>({...DEFAULT_WORKSPACE});
   const [applied,setApplied]=useState<Weights>({...DEFAULT_WEIGHTS}),[state,setState]=useState('준비'),[history,setHistory]=useState<Generation[]>([]),[selected,setSelected]=useState<Individual|null>(null),[follow,setFollow]=useState(true),[message,setMessage]=useState('');
   const [liveBest,setLiveBest]=useState<number|null>(null);
   const [allocationProgress,setAllocationProgress]=useState<{generation:number;boxes:number;population:number;ready:number;mostLoaded:number;attempts:number}|null>(null);
   const [replayMode,setReplayMode]=useState<'loading'|'unloading'>('unloading');
-  const initialInput=useRef<{count:number;seed:number;boxes:Box[]}|null>(null);if(!initialInput.current)initialInput.current={count:20,seed:2026,boxes};
+  const initialInput=useRef<{count:number;seed:number;boxes:Box[]}|null>(null);if(!initialInput.current)initialInput.current={...DEFAULT_BOX_INPUT,boxes};
   const [step,setStep]=useState(0),[playing,setPlaying]=useState(false),[boxList,setBoxList]=useState(false);
   const [automatic,setAutomatic]=useState(true),[supplyRound,setSupplyRound]=useState(1);
   const [sequential,setSequential]=useState(false),[arrival,setArrival]=useState<Arrival|null>(null),[arrivalTick,setArrivalTick]=useState(0);
@@ -54,6 +54,10 @@ export function App() {
   const selectionGeneration=selected?history.find(g=>g.number===selected.generation):undefined;
   const viewBoxes=selectionGeneration?.boxes??activeBoxes,viewFixed=selectionGeneration?.fixed??fixed;
   const viewWorkspace=selectionGeneration?.workspace;
+  const previewWorkspace=useMemo(()=>{
+    if(!useWorkspace)return undefined;
+    try {validateWorkspace(workspace,truck);return workspace;}catch {return undefined;}
+  },[useWorkspace,workspace,truck]);
   const loadingReplay=useMemo(()=>selected&&replayMode==='loading'?simulateLoading(viewBoxes,selected.coords,truck,selected.loadOrder,viewFixed,true,viewWorkspace):null,[selected,viewBoxes,truck,viewFixed,viewWorkspace,replayMode]);
   const unloadingReplay=useMemo(()=>selected&&replayMode==='unloading'?simulateUnloading(viewBoxes,selected.evaluation.finalCoords,truck,true,true,viewWorkspace):null,[selected,viewBoxes,truck,viewWorkspace,replayMode]);
   const events=(replayMode==='unloading'?unloadingReplay?.events:loadingReplay?.events)??[];
@@ -150,7 +154,7 @@ export function App() {
     <main className="workspace">
       <div className="left-column">
         <section className="panel viewer-panel"><div className="panel-heading"><div><span className="section-index">01</span><h2>배치 살펴보기</h2></div><span className="tag">{selected?`${selected.generation}세대 · ${selected.id}`:'개체를 선택하세요'}</span></div>
-          <TruckView workspace={viewWorkspace} initialCoords={initialCoords} captureRef={captureRef} boxes={viewBoxes} coords={selected?.coords??[]} truck={truck} events={events} step={step} fixed={viewFixed}/>
+          <TruckView workspace={selected?viewWorkspace:previewWorkspace} initialCoords={initialCoords} captureRef={captureRef} boxes={viewBoxes} coords={selected?.coords??[]} truck={truck} events={events} step={step} fixed={viewFixed}/>
           <div className="individual-stats"><div><small>선택 개체 점수</small><b>{selected?number(selected.score):'—'}<em>점</em></b></div><div><small>하차 재이동</small><b>{selected?.unloading?.moves??'—'}<em>회</em></b></div><div><small>하차 재이동 중량</small><b>{selected?.unloading?number(selected.unloading.mass):'—'}<em>kg</em></b></div><div><small>누적 상차 개수</small><b>{selected?selected.evaluation.loaded:'—'}<em>개</em></b></div></div>
           <div className="loading-summary">{selected?`적재함 부피 활용 ${(selected.evaluation.utilization*100).toFixed(1)}% · 미적재 ${selected.evaluation.unloadedIds.length}개 · 우선순 하차 완료 ${selected.unloading?.delivered??0}개`:PRIORITY_RULE}<details><summary>우선도·하차 순서와 상차 비용 확인</summary><p>하차 순서: {(selected?.unloadOrder??[]).map(id=>`#${id}(P${viewBoxes.find(b=>b.id===id)?.priority})`).join(' → ')||'—'}</p><p>상차 순서: {selected?.loadOrder.map(id=>`#${id}`).join(' → ')||'—'}</p><p>별도 상차 재배치: {selected?.evaluation.moves??0}회 / {selected?number(selected.evaluation.mass):0}kg (GA 감점은 하차 비용 기준)</p></details></div>
           <div className="replay"><div className="replay-mode" role="group" aria-label="재생 모드"><button aria-pressed={replayMode==='unloading'} onClick={()=>setReplayMode('unloading')}>우선도 하차</button><button aria-pressed={replayMode==='loading'} onClick={()=>setReplayMode('loading')}>상차 확인</button></div><div className="replay-controls"><button disabled={!selected} onClick={()=>{setFollow(false);setPlaying(p=>!p);if(step===events.length)setStep(0);}}>{playing?'Ⅱ 재생 정지':`▷ ${replayMode==='unloading'?'하차':'상차'} 재생`}</button><input aria-label="배치 재생 단계" type="range" min="0" max={events.length} value={Math.min(step,events.length)} onChange={e=>{setPlaying(false);setStep(+e.target.value);}} disabled={!selected}/><span>{step}/{events.length}</span></div><p>{currentEvent?`#${currentEvent.boxId} · 우선도 ${viewBoxes.find(b=>b.id===currentEvent.boxId)?.priority} · ${currentEvent.kind==='deliver'?'배송 하차':currentEvent.kind==='load'?'최초 상차':currentEvent.kind==='out'?'방해 상자 임시 이동':'임시 이동 상자 복귀'} · 누적 ${currentEvent.moves}회 / ${number(currentEvent.mass)}kg`:replayMode==='unloading'?'적재 완료 상태에서 시작 · 우선도 값이 작은 상자부터 하차 · 최초 배송 하차는 재이동 제외':'빈 적재함에서 시작 · 최초 상차는 재이동 제외'}</p></div>

@@ -9,6 +9,9 @@ import {inAisle,validateWorkspace,type Workspace} from '../domain/workspace';
 import {workspacePack} from '../domain/workspacePacking';
 import { simulateLoading,loadingFitness,completeSupportOrder } from '../simulation/loading';
 
+/** 후보 탐색 한도 내에서 전체 집단을 구성하지 못한 경우. */
+export class GenerationSearchExhaustedError extends Error {}
+
 /** 좌표 기반 GA의 집단·난수·평가 예산을 관리한다. SW_Browser_Evolution_001 */
 export class Engine {
   rng:Random; generation=0; population:Individual[]=[]; evaluations=0; version=1;
@@ -103,7 +106,7 @@ export class Engine {
       this.allocationProgress.ready=next.length;this.allocationProgress.mostLoaded=best.evaluation.loaded;
     }
     while(next.length<this.settings.population) {
-      if(++attempts>this.settings.population*120) throw Error(`${this.priorityUnloading?'전량 상차·우선순 전량 하차':'할당'} 조건을 만족하는 유효 집단을 생성하지 못했습니다 (${next.length}/${this.settings.population}). 현재 세대는 유지됩니다. 초기화 후 입력·적재함·고정 배치를 확인하세요.${this.constraintReason?' 최근 제약 위반: '+this.constraintReason:''}`);
+      if(++attempts>this.settings.population*120) throw new GenerationSearchExhaustedError(`${this.priorityUnloading?'전량 상차·우선순 전량 하차':'할당'} 조건을 만족하는 유효 집단을 생성하지 못했습니다 (${next.length}/${this.settings.population}). 현재 세대는 유지됩니다. 초기화 후 입력·적재함·고정 배치를 확인하세요.${this.constraintReason?' 최근 제약 위반: '+this.constraintReason:''}`);
       this.allocationProgress.attempts=attempts;
       const workspaceCandidate=this.workspace&&(!hasParents||attempts%3===0)?workspacePack(this.boxes,this.truck,this.workspace,this.rng,this.fixed):null;
       const child=hasParents&&!workspaceCandidate?this.offspring(parents):null;

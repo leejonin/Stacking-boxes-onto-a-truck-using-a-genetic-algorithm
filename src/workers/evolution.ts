@@ -1,6 +1,6 @@
 import {validateWebConfig} from '../domain/ranges';
 /// <reference lib="webworker" />
-import { Engine } from '../ga/engine';
+import { Engine,GenerationSearchExhaustedError } from '../ga/engine';
 import {MAX_BOXES} from '../domain/model';
 import type { Box,Truck,Settings,Weights,Vec,Generation } from '../domain/model';
 import { runExperiments } from '../ga/experiments';
@@ -11,6 +11,7 @@ let engine:Engine|null=null,run=0,paused=false,stopped=false,iterator:Generator<
 let lastProgressAt=0;
 let batchGenerations=false;
 let supply:AutomaticSupply|null=null,generationOffset=0,evaluationOffset=0;
+let pendingSupply:{boxes:Box[];round:number}|null=null;
 /** 공급 회차마다 다른 입력·ID를 구별해 과거 개체와 계보를 보존한다. */
 function displayIndividuals(individuals:import('../domain/model').Individual[]) {
   const prefix=supply?`r${supply.round}-`:'';
@@ -31,6 +32,7 @@ function tick() {
       const result=iterator.next();
       if(result.done) {
         iterator=null;const g=result.value;
+        if(pendingSupply){send('supply',pendingSupply);pendingSupply=null;}
         const generation={...g,number:g.number+generationOffset,evaluations:g.evaluations+evaluationOffset,individuals:displayIndividuals(g.individuals),boxes:engine.boxes,fixed:engine.fixed,round:supply?.round??1,weights:{...engine.weights},settings:{...engine.settings},workspace:engine.workspace};
         if(batchGenerations)completed.push(generation);else send('generation',{generation});
         if(stopped||paused){flush();return;}
@@ -43,7 +45,9 @@ function tick() {
               const next=new Engine(expanded,engine.truck,{...engine.settings,seed:(engine.settings.seed+1)>>>0},engine.weights,engine.fixed,engine.requireLoading,engine.workspace);
               next.requireFullAllocation=engine.requireFullAllocation;next.priorityUnloading=engine.priorityUnloading;
               next.seedLayout=expanded.map((_,i)=>best.evaluation.finalCoords[i]??[-1,-1,-1]);next.version=engine.version;engine=next;
-              send('supply',{boxes:expanded,round:supply.round});break;
+              const nextSupply={boxes:expanded,round:supply.round};
+              if(next.workspace)pendingSupply=nextSupply;else send('supply',nextSupply);
+              break;
             }
             flush();send('capacity',{message:engine.boxes.length>=MAX_BOXES?'누적 상자 한도 400개에 도달했습니다.':'현재 배치에서 최소 규격 상자를 넣을 추가 공간·상차 경로를 찾지 못했습니다.'});
           }
@@ -56,7 +60,14 @@ function tick() {
     flush();
     if(engine.requireFullAllocation&&iterator&&performance.now()-lastProgressAt>250){lastProgressAt=performance.now();send('allocationProgress',{generation:engine.generation+1+generationOffset,boxes:engine.boxes.length,population:engine.settings.population,...engine.allocationProgress});}
     timer=setTimeout(tick,0);
-  } catch(e) {flush();stopped=true;send('error',{message:e instanceof Error?e.message:String(e)});}
+  } catch(e) {
+    flush();stopped=true;iterator=null;
+    if(pendingSupply&&e instanceof GenerationSearchExhaustedError){
+      send('capacity',{message:`자동 공급 ${pendingSupply.round}회차(${pendingSupply.boxes.length}개)에서 작업 공간 제약을 충족하는 집단을 탐색 한도 내에 찾지 못했습니다. 마지막 완료 결과를 표시합니다.`});
+      pendingSupply=null;send('state',{state:'완료'});return;
+    }
+    send('error',{message:e instanceof Error?e.message:String(e)});
+  }
 }
 /** 예약된 반복이 중복되지 않게 실행한다. */
 function schedule() {if(timer===undefined)timer=setTimeout(tick,0);}
@@ -64,7 +75,7 @@ self.onmessage=async(event:MessageEvent<Command>)=>{
   const c=event.data;
   try {
     if(c.type==='start') {
-      if(timer!==undefined)clearTimeout(timer);timer=undefined;run=c.run;engine=null;iterator=null;stopped=true;
+      if(timer!==undefined)clearTimeout(timer);timer=undefined;run=c.run;engine=null;iterator=null;pendingSupply=null;stopped=true;
       if(c.priorityUnloading)validateWebConfig(c.boxes,c.truck,c.settings,c.weights);
       engine=new Engine(c.boxes,c.truck,c.settings,c.weights,c.fixed,c.arrival,c.workspace);engine.requireFullAllocation=!!c.requireFullAllocation;engine.priorityUnloading=!!c.priorityUnloading;batchGenerations=!!c.batchGenerations;lastProgressAt=0;iterator=null;paused=false;stopped=false;send('state',{state:'실행'});schedule();
       supply=c.automatic?new AutomaticSupply(c.boxes,c.inputSeed??c.settings.seed,c.boxes.length):null;generationOffset=0;evaluationOffset=0;

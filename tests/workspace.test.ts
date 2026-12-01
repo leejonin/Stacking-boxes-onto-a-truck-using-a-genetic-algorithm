@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {DEFAULT_SETTINGS,DEFAULT_TRUCK,DEFAULT_WEIGHTS,generateBoxes,type Box,type Vec} from '../src/domain/model';
+import {DEFAULT_BOX_INPUT,DEFAULT_SETTINGS,DEFAULT_TRUCK,DEFAULT_WEIGHTS,generateBoxes,type Box,type Generation,type Vec} from '../src/domain/model';
 import {DEFAULT_WORKSPACE,inAisle,storagePosition,validGaps,workerRoute} from '../src/domain/workspace';
 import {Engine,finishGeneration} from '../src/ga/engine';
 import {simulateLoading} from '../src/simulation/loading';
@@ -138,6 +138,34 @@ test('자동 공급이 다음 작업 공간 설정과 전량 하차 순서를 �
   assert.deepEqual(generation.workspace,workspace);
   assert.equal(generation.boxes.length,2);
   assert.ok(generation.individuals.every((p:any)=>p.evaluation.loaded===2&&p.unloading.delivered===2));
+});
+
+test('초기 입력의 작업 공간 집단을 만들고 다음 자동 공급 실패에서 완료 결과를 보존한다',async()=>{
+  const run=4103,history:Generation[]=[];
+  const {count,seed}=DEFAULT_BOX_INPUT;
+  const suppliedRounds:number[]=[];
+  const message=await new Promise<string>((resolve,reject)=>{
+    const send=(data:object)=>scope.self.onmessage({data:{run,...data}});
+    const timer=setTimeout(()=>{send({type:'stop'});reject(Error('기본 작업 공간 자동 공급 시험 시간 초과'));},30000);
+    let reason='';
+    scope.postMessage=(event:any)=>{
+      if(event.run!==run)return;
+      if(event.type==='error'){clearTimeout(timer);reject(Error(event.message));}
+      if(event.type==='generations')history.push(...event.generations);
+      if(event.type==='supply')suppliedRounds.push(event.round);
+      if(event.type==='capacity')reason=event.message;
+      if(event.type==='state'&&event.state==='완료'){clearTimeout(timer);resolve(reason);}
+    };
+    send({type:'start',boxes:generateBoxes(count,seed),truck,workspace,settings:{...DEFAULT_SETTINGS,generations:1},weights:DEFAULT_WEIGHTS,fixed:{},arrival:false,automatic:true,requireFullAllocation:true,priorityUnloading:true,inputSeed:seed,batchGenerations:true});
+  });
+  assert.match(message,/자동 공급 2회차.*탐색 한도.*마지막 완료 결과/);
+  assert.deepEqual(suppliedRounds,[]);
+  assert.equal(history.length,1);
+  const first=history[0];
+  assert.equal(first.boxes?.length,count);
+  assert.equal(first.individuals.length,DEFAULT_SETTINGS.population);
+  assert.deepEqual(first.workspace,workspace);
+  assert.ok(first.individuals.every(individual=>individual.unloading?.delivered===count));
 });
 
 test('작업 공간을 켠 400개 탐색에서 Worker를 일시정지·재개·정지할 수 있다',async()=>{

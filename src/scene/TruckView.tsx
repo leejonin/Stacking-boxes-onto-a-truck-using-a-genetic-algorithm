@@ -32,8 +32,12 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     function renderFrame(){pendingFrame=null;if(!alive)return;controls.update();renderer.render(scene,camera);}
     const invalidate=()=>{if(alive&&pendingFrame===null)pendingFrame=requestAnimationFrame(renderFrame);};
     controls.addEventListener('change',invalidate);
-    /** 화면 크기와 관계없이 적재함 중심으로 카메라를 복원한다. */
-    const home=()=>{camera.position.set(9,8,9);controls.target.set(.2,1.5,0);controls.update();invalidate();};home();
+    /** 보관 구역을 표시할 때는 차체 뒤쪽까지 화면에 담는다. */
+    const home=()=>{
+      if(current.current.workspace){camera.position.set(10.8,9.5,11);controls.target.set(2,1.4,0);}
+      else {camera.position.set(9,8,9);controls.target.set(.2,1.5,0);}
+      controls.update();invalidate();
+    };home();
     scene.add(new THREE.HemisphereLight(0xffffff,0x6b776d,3));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(2,8,4);scene.add(light);
     const grid=new THREE.GridHelper(24,48,0xc5cec3,0xdce2d8);grid.position.y=-.015;scene.add(grid);
     const cargo=new THREE.Group(),vehicle=new THREE.Group();scene.add(cargo,vehicle);
@@ -50,10 +54,11 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     const activeMaterial=new THREE.LineBasicMaterial({color:0xe36e32}),fixedMaterial=new THREE.LineBasicMaterial({color:0x147c59});resources.add(activeMaterial);resources.add(fixedMaterial);
     const workerMat=new THREE.MeshBasicMaterial({color:0x3274aa,transparent:true,opacity:.34,depthWrite:false});
     const zoneMat=new THREE.MeshBasicMaterial({color:0x2c9d84,transparent:true,opacity:.25,depthWrite:false});
+    const storageMat=new THREE.MeshBasicMaterial({color:0xca803e,transparent:true,opacity:.42,depthWrite:false});
     const pathMat=new THREE.LineBasicMaterial({color:0x2269a8});
     const pathGeometry=new THREE.BufferGeometry();
     pathGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));
-    resources.add(workerMat);resources.add(zoneMat);resources.add(pathMat);resources.add(pathGeometry);
+    resources.add(workerMat);resources.add(zoneMat);resources.add(storageMat);resources.add(pathMat);resources.add(pathGeometry);
     /** 좌표 변경만 반영하며 GLB를 다시 다운로드하지 않는다. */
     const update=()=>{
       cargo.clear();const c=current.current,frame=truckFrame(c.truck),{width:w,depth:d,height:h}=frame;
@@ -76,7 +81,7 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
           mesh.position.set(...boxScenePosition(frame,pos,size));cargo.add(mesh);
         };
         overlay([left,0,0],[right-left,c.truck.depth,2],zoneMat);
-        overlay([storageX,storageY,0],[storageWidth,storageDepth,2],zoneMat);
+        overlay([storageX,storageY,0],[storageWidth,storageDepth,2],storageMat);
         const path=event?.workerPath;
         if(path?.length){
           const size:Vec=[workerWidth+2*clearance,workerDepth+2*clearance,workerHeight+clearance];
@@ -115,5 +120,5 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     return()=>{alive=false;api.current=null;if(captureRef)captureRef.current=null;if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);resize.disconnect();controls.removeEventListener('change',invalidate);controls.dispose();for(const r of resources)r.dispose();renderer.dispose();renderer.domElement.remove();};
   },[]);
   useEffect(()=>{api.current?.update();},[boxes,coords,truck,events,step,fixed,exterior,initialCoords,workspace,priorityColors]);
-  return <div className="scene-wrap"><div ref={host} className="scene"/>{error&&<p className="scene-error">{error}</p>}<div className="scene-toolbar"><button onClick={()=>api.current?.home()}>시점 복원</button><button aria-pressed={exterior} onClick={()=>setExterior(x=>!x)}>{exterior?'외벽 숨기기':'외벽 보기'}</button><button aria-pressed={priorityColors} onClick={()=>setPriorityColors(x=>!x)}>{priorityColors?'우선도 색상 켜짐':'우선도 색상 꺼짐'}</button></div><div className="priority-legend" hidden={!priorityColors}><span>1 먼저</span><i/><span>5 나중</span></div><div className="scene-caption"><span><i/> {assetStatus}</span><span>드래그로 회전 · 휠로 확대</span></div></div>;
+  return <div className="scene-wrap"><div ref={host} className="scene"/>{error&&<p className="scene-error">{error}</p>}<div className="scene-toolbar"><button onClick={()=>api.current?.home()}>시점 복원</button><button aria-pressed={exterior} onClick={()=>setExterior(x=>!x)}>{exterior?'외벽 숨기기':'외벽 보기'}</button><button aria-pressed={priorityColors} onClick={()=>setPriorityColors(x=>!x)}>{priorityColors?'우선도 색상 켜짐':'우선도 색상 꺼짐'}</button></div><div className="priority-legend" hidden={!priorityColors}><span>1 먼저</span><i/><span>5 나중</span></div><div className="scene-caption"><span><i/> {assetStatus}</span>{workspace&&<span className="workspace-legend"><span><i/>중앙 작업 구역</span><span><i/>임시 보관 구역</span></span>}<span>드래그로 회전 · 휠로 확대</span></div></div>;
 }

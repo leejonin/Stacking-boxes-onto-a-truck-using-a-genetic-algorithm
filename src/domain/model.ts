@@ -14,6 +14,7 @@ export interface Generation { number: number; individuals: Individual[]; best: n
 export const GRADES = [{name:'극소형', sum:80, mass:2}, {name:'소형', sum:100, mass:5}, {name:'중형', sum:120, mass:10}, {name:'대형', sum:140, mass:15}, {name:'특대형', sum:160, mass:20}];
 export const DEFAULT_WEIGHTS: Weights = { base: 100, moves: 10, mass: 1, space:20 };
 export const DEFAULT_SETTINGS: Settings = { population: 50, generations: 100, crossover: .9, mutation: .05, tournament: 3, seed: 2026 };
+export const DEFAULT_BOX_INPUT = {count:20, seed:731} as const;
 export const DEFAULT_TRUCK: Truck = { width: 220, depth: 520, height: 220 };
 
 export interface NumericRange {min:number;max:number;integer?:boolean}
