@@ -1,5 +1,5 @@
 {
-  "version": "v0.0.4",
+  "version": "v0.0.5",
   "dateKST": "2026-12-08T00:56:02.099465+09:00",
   "condition": {
     "boxes": 100,
@@ -118,7 +118,7 @@
     "src/main.tsx": "39bae6770766b8a776c82a4aa8883d272531a5e591e88bb6ae3eaba9e736b36e",
     "src/style.css": "a97ccb5618f02fbfcca8ba115520d6424e9f42985ab6f503a684f783aa97b568",
     "src/domain/accessiblePacking.ts": "ff0dceea96a7f48feadd1b044025d2e90b946d202a2204411e9fab35b8d26e84",
-    "src/domain/cohortPacking.ts": "30fe39cf297e91d18a89bb1a181ee1c3629e22f5d46f755a178beebafed77cd4",
+    "src/domain/cohortPacking.ts": "cdc62fc63c03f767a10f10f25bfa5e64318e17c4e9e1e7268657aa770f6e4d38",
     "src/domain/gapRepair.ts": "820b4345d6d9419b781f26cf9c4960696b65b2db404cc3eb298d7b296f2b8ac7",
     "src/domain/logistics.ts": "d25b303348041e712e2f10db8853f54e75ca105bf7b8b7f0fd1b1f84317b7b3d",
     "src/domain/model.ts": "d70cf586eb1c483ffa1cdeee854e875fce906276664cede391e44a4f543f7e7f",
@@ -133,7 +133,7 @@
     "src/domain/workspacePacking.ts": "ff167cff7b07f5506bc5911f93ffc1b0c9ed1c4b22d2762cfc2a83d38d4f82e7",
     "src/export/files.ts": "241fcd4f5ebbcfa0bd423cc90dbb09861dcb134658201d4c04eb2fdcbd221f91",
     "src/export/report.ts": "e8abf8477dc39aeea71efe467732c8867ddefd95223004ebad3243eae51eed07",
-    "src/ga/engine.ts": "d266d5e652bdba6d0cfb5577b737292bdd9af728ad1eaa2e9b0141e7ce58e08c",
+    "src/ga/engine.ts": "9399807d09d9fc8d268973640a50621d7cfaee7bddb1ef3832106e3c2e463a88",
     "src/ga/experiments.ts": "db9c5e354439d0574d725dc8708197da206212d54083528ed4d4d9c3aaeb7b9c",
     "src/ga/parameterExperiments.ts": "371db1e0397e954cd6c6039d6c8e525e05f60565f7e765ffdbced5ef1f2707f3",
     "src/ga/partialRepair.ts": "cc62f493568df525bab4bca9db674a2bd88c4b473f6a3c4bd37fb4066de1e927",
@@ -154,6 +154,7 @@
     "src/workers/searchBudget.ts": "aa768388df30d1f104dcbb199744696d9c5ed77b8480f3db4b2e97dffa9e1025",
     "tests/allocation.test.ts": "09f65f39395be92bab58e4124a9e06969f1f6f99b096661792aa34e0b6173dc2",
     "tests/domain.test.ts": "0e22f24c0fb07c37173401af20508af75d361f804e2d4e51c9eac51ccf4048ee",
+    "tests/evaluation-cache.test.ts": "ed27b9a1012f52e360f556b98b5557fe514c5e645eb64ef6abafa3869171ccda",
     "tests/export.test.ts": "d62e4438ec7328834ffcfb66d2aa2bb2132f868ac66c20f6e9bf19fadbfc0c43",
     "tests/hundred.test.ts": "cc6ea42adec74ee599deb32d46cafb51e7a371ebe559c6025488491fb2a66484",
     "tests/improvement-integration.test.ts": "7b978bee25d11e4412ad2054ba9774c26ce3648f57fb26a414d787f10012c4c8",
@@ -173,5 +174,39 @@
     "tests/unloading-gate.test.ts": "8330459339a38e0ba0f9d07bb4ba4e2e075bee5e7397ff26a0938493647112bb",
     "tests/workspace.test.ts": "9442435520993e2254a5026c8f998a581429b4648f79bb40bb147a75f43a226f",
     "tests/fixtures/week14-100-731-near97.json": "e6d76e8f4708b64dbad44ebee87781bfdaf1a24a83fe2e80019b8cd91abe002a"
+  },
+  "localUIVersion": "v0.0.4",
+  "finalRegression": {
+    "passed": 142,
+    "failed": 0,
+    "durationMs": 216652.0646
+  },
+  "finalWorkerPopulation50": {
+    "movesWeight": 3.5,
+    "generationMs": [
+      3430.3103,
+      11692.1505
+    ],
+    "best": [
+      -4151.8,
+      -4151.8
+    ],
+    "fullLoadingAndDelivery": true
+  },
+  "finalEnginePopulation50": {
+    "movesWeight": 10,
+    "generationMs": [
+      4510.106,
+      12648.7037
+    ],
+    "best": [
+      -6673.8,
+      -6673.8
+    ],
+    "uniqueLayouts": [
+      3,
+      6
+    ],
+    "fullLoadingAndDelivery": true
   }
 }

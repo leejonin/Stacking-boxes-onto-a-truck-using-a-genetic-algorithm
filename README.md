@@ -1,10 +1,10 @@
 # Stacking boxes onto a truck using a genetic algorithm
 
-Version / 현재 버전: v0.0.4
+Version / 현재 버전: v0.0.5
 
 ## English
 
-v0.0.4 generates complete initial populations for the 100-box seed 731 case and advances to later generations under the same loading, priority unloading, worker, gap and finite storage constraints. It includes the separate supply area and optional staging introduced in v0.0.3.
+v0.0.5 generates complete initial populations for the 100-box seed 731 case and advances to later generations under the same loading, priority unloading, worker, gap and finite storage constraints. It includes the separate supply area and optional staging introduced in v0.0.3.
 
 Week 14: full loading and occupied depth are hard constraints. The GA minimizes unloading relocation costs, preserves valid parent coordinates, and repairs affected boxes first. Sequential arrivals use persistent floor storage with local retries. The 36 parameter combinations use equal candidate evaluation budgets. Spatial concentration can increase unloading costs; benchmark results must be compared using shared metrics.
 
@@ -18,7 +18,7 @@ Uploaded by: OpenAI / GPT-6 (exact model variant unavailable). Upload date: 2026
 
 ## 한국어
 
-v0.0.4는 100개·seed731에서 첫 집단과 후속 세대의 전량 상차·우선순 전량 하차를 확인했습니다. 기존 작업자·간격·깊이·유한 보관장 조건을 유지하며, v0.0.3의 별도 공급 공간과 선택적 보관·재투입을 함께 제공합니다.
+v0.0.5는 100개·seed731에서 첫 집단과 후속 세대의 전량 상차·우선순 전량 하차를 확인했습니다. 기존 작업자·간격·깊이·유한 보관장 조건을 유지하며, v0.0.3의 별도 공급 공간과 선택적 보관·재투입을 함께 제공합니다.
 
 올린이: OpenAI / GPT-6 (세부 모델 식별자 미확인). 업로드 일자: 2026-12-08 KST.
 
@@ -189,3 +189,8 @@ v0.0.3 당시 100개/seed731은 첫 세대를 만들지 못했습니다. 아래 
 배송 순서가 가까운 상자 묶음의 받침 열을 짐칸 안쪽부터 생성하고, 간격 위반에 관계된 상자와 받침 의존 상자만 함께 조정합니다. 자식 복구는 위반 범위의 유효 부모 좌표를 먼저 활용하고 큰 입력의 국소 재탐색을 8단계로 제한해 같은 seed의 난수 소비를 재현합니다. 하차는 반출 순서에 맞춰 보관장 줄을 예약하고 역순 원위치 복귀를 우선합니다. 외부 이동에서는 작업자와 상자의 실제 이동 부피를 각각 검사합니다.
 
 모든 입력의 해답이나 최적 점수를 보장하지 않습니다. 30초 탐색 한도와 기존 전량 상하차·고정 좌표·공간 조건을 유지합니다.
+
+
+## v0.0.5 공개 환경의 후속 세대 계산 보완
+
+공개 브라우저의100개·집단50 실행에서 다음 세대가30초 한도에 도달한 경우를 추가 보완했습니다. 상차 작업은 후보마다 실제 실행하며, 이미 전량 하차를 검증한 동일 상자 속성·최종 좌표·짐칸·작업 공간의 하차 수치만 제한된 캐시에 보존합니다. 우선도·중량·공간이 바뀌면 다른 상태로 검사하고 후보 평가 횟수는 그대로 집계합니다. 큰 집단의 새 배치 재생성 빈도를 제한하고, 실패한 새 배치는 한 번 더 대체 후보로 검사합니다.

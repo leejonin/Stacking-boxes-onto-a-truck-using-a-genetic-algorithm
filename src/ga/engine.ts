@@ -25,12 +25,18 @@ export class Engine {
   private serial=0;
   private partitionMode=false;
   private diverseFailures=0;
+  private unloadCache=new Map<string,NonNullable<Individual['unloading']>>();
   private *allocationCandidate():Generator<void,ReturnType<typeof workspacePack>,void>{
     if(this.workspace&&this.spacePolicy&&this.boxes.length>=50&&!Object.keys(this.fixed).length){
       const candidate=yield* cohortPackSteps(this.boxes,this.truck,this.rng,this.workspace,this.spacePolicy);
       if(candidate)return candidate;
     }
     return yield* accessiblePackSteps(this.boxes,this.truck,this.rng,this.fixed,this.workspace,this.spacePolicy);
+  }
+  private *regenerationCandidate():Generator<void,ReturnType<typeof workspacePack>|null,void>{
+    if(this.population.length&&this.workspace&&this.spacePolicy&&this.boxes.length>=50&&this.settings.population>8&&!Object.keys(this.fixed).length)
+      return yield* cohortPackSteps(this.boxes,this.truck,this.rng,this.workspace,this.spacePolicy,8);
+    return yield* this.allocationCandidate();
   }
   seedLayout:Vec[]|undefined;
   workspaceSeed?:{coords:Vec[];loadOrder:number[]};
@@ -39,7 +45,7 @@ export class Engine {
   private constraintReason='';
   allocationProgress={ready:0,attempts:0,mostLoaded:0};
   evaluationLimit=Infinity;
-  searchMetrics={repairCandidates:0,repairAttempts:0,repairSuccesses:0,validCandidates:0,seedCopies:0,inheritance:null as number|null};
+  searchMetrics={repairCandidates:0,repairAttempts:0,repairSuccesses:0,validCandidates:0,seedCopies:0,unloadCacheHits:0,inheritance:null as number|null};
   private inheritanceSum=0;private inheritanceSamples=0;
   constructor(public boxes:Box[],public truck:Truck,public settings:Settings,public weights:Weights,public fixed:Record<number,Vec>={},public requireLoading=false,public workspace?:Workspace,public spacePolicy?:SpacePolicy) {
     validateConfig(boxes,truck,settings,weights);if(workspace)validateWorkspace(workspace,truck); this.rng=new Random(settings.seed);
@@ -104,7 +110,16 @@ export class Engine {
     if(!evaluation.valid){if(this.workspace)this.constraintReason=evaluation.reason;return null;}
     this.allocationProgress.mostLoaded=Math.max(this.allocationProgress.mostLoaded,evaluation.loaded);
     if((this.requireFullAllocation||this.priorityUnloading)&&evaluation.loaded!==this.boxes.length)return null;
-    const extra=this.priorityUnloading?yield* simulateSteps(this.boxes,evaluation.finalCoords,this.truck,false,true,this.workspace):null;
+    // 보관 선택이 달라도 최종 좌표·상자 속성·작업 공간이 같으면 하차 물리는 같다.
+    // 상차 작업은 매번 실행하고, 전량 하차로 검증한 동일 상태의 결과만 재사용한다.
+    const key=this.priorityUnloading&&this.workspace&&this.spacePolicy?JSON.stringify([this.boxes,this.truck,this.workspace,evaluation.finalCoords]):null;
+    let extra=key?this.unloadCache.get(key):undefined;
+    if(extra){extra={...extra};this.searchMetrics.unloadCacheHits++;yield;}
+    else if(this.priorityUnloading){
+      const checked=yield* simulateSteps(this.boxes,evaluation.finalCoords,this.truck,false,true,this.workspace);
+      const {events:_,...summary}=checked;extra=summary;
+      if(key&&checked.valid&&checked.delivered===this.boxes.length){if(this.unloadCache.size>=64)this.unloadCache.delete(this.unloadCache.keys().next().value!);this.unloadCache.set(key,{...summary});}
+    }
     if(extra&&(!extra.valid||extra.delivered!==this.boxes.length)){if(this.workspace)this.constraintReason=extra.reason;return null;}
     const unloading=extra?{valid:extra.valid,reason:extra.reason,moves:extra.moves,mass:extra.mass,delivered:extra.delivered}:undefined;
     this.searchMetrics.validCandidates++;
@@ -144,7 +159,7 @@ export class Engine {
       const initialReuse=!!this.spacePolicy&&!hasParents&&next.length>0&&(attempts%3===0||largePopulation&&next.length>=4);
       const initialSeed=initialReuse?next[(attempts-1)%next.length]:undefined;
       if(initialReuse)this.searchMetrics.seedCopies++;
-      const workspaceCandidate=this.spacePolicy&&(!hasParents||attempts%(largePopulation?10:3)===0)?(initialSeed?{coords:initialSeed.coords.map(p=>[...p] as Vec),loadOrder:[...initialSeed.loadOrder],repaired:false}:yield* this.allocationCandidate()):this.workspace&&(!hasParents||attempts%3===0)
+      const workspaceCandidate=this.spacePolicy&&(!hasParents||attempts%(largePopulation?25:3)===0)?(initialSeed?{coords:initialSeed.coords.map(p=>[...p] as Vec),loadOrder:[...initialSeed.loadOrder],repaired:false}:yield* this.regenerationCandidate()):this.workspace&&(!hasParents||attempts%3===0)
         ? (!hasParents&&this.workspaceSeed&&attempts%2===1?{...this.workspaceSeed,repaired:false}:workspacePack(this.boxes,this.truck,this.workspace,this.rng,this.fixed))
         : null;
       const child=hasParents&&!workspaceCandidate?this.offspring(parents):null;
@@ -168,7 +183,7 @@ export class Engine {
             p=yield* this.evaluateSteps(candidate.coords,child?.parents??[],`${child?.operation??'초기 무작위'}·상차순서 복구`,candidate.repaired,[...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...sorted],workPlan?repairWorkPlan([...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...sorted],workPlan,this.fixed):undefined);
           }
         }
-        if(!p&&this.spacePolicy&&!(!hasParents&&next.length>0&&this.boxes.length>=50&&this.settings.population>8)){
+        if(!p&&this.spacePolicy&&!(!hasParents&&next.length>0&&this.boxes.length>=50&&this.settings.population>8)&&(!hasParents||!!child)){
           this.searchMetrics.repairCandidates++;
           const scope=repairScope(this.boxes,candidate.coords,this.truck,this.fixed,this.spacePolicy,this.workspace,child?.loadOrder??candidate.loadOrder);
           // 위반 범위에 해당하는 부모의 실제 유효 좌표를 먼저 복원한다.
@@ -189,7 +204,11 @@ export class Engine {
             if(p)this.searchMetrics.repairSuccesses++;
             yield;
           }
-          if(!p){const fresh=yield* this.allocationCandidate();p=yield* this.evaluateSteps(fresh.coords,[],'전체 재생성',true,fresh.loadOrder);}
+          if(!p){const fresh=yield* this.regenerationCandidate();if(fresh)p=yield* this.evaluateSteps(fresh.coords,[],'전체 재생성',true,fresh.loadOrder);}
+        }
+        if(!p&&largePopulation&&hasParents&&workspaceCandidate&&this.spacePolicy){
+          const fresh=yield* this.regenerationCandidate();
+          if(fresh)p=yield* this.evaluateSteps(fresh.coords,[],'전체 재생성',true,fresh.loadOrder);
         }
         if(p&&(!this.priorityUnloading||this.completedUnloading(p,order))) {this.diverseFailures=0;next.push(p);accepted++;this.allocationProgress.ready=next.length;}
       }else {if(this.evaluations>=this.evaluationLimit)throw new EvaluationBudgetExhaustedError('후보 평가 예산 소진');this.evaluations++;}
