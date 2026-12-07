@@ -1,3 +1,4 @@
+import type {SupplyLayout} from '../domain/logistics';
 import { useEffect,useRef,useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -11,23 +12,23 @@ import truckUrl from '../../Asset/7-5-t-class-box-truck-with-roll-up-door.glb?ur
 import palletUrl from '../../Asset/aws-warehouse/ClutteringC_01.glb?url';
 const COLORS=['#d4aa74','#94bb9b','#c4ae82','#8babb0','#c28a65'];
 export type SceneCapture=()=>{image:string;assetStatus:string;priorityColors:boolean};
-interface Props {workspace?:Workspace;stored?:Placed[];initialCoords?:Vec[];captureRef?:{current:SceneCapture|null};boxes:Box[];coords:Vec[];truck:Truck;events:MoveEvent[];step:number;fixed:Record<number,Vec>}
+interface Props {supply?:SupplyLayout;workspace?:Workspace;stored?:Placed[];initialCoords?:Vec[];captureRef?:{current:SceneCapture|null};boxes:Box[];coords:Vec[];truck:Truck;events:MoveEvent[];step:number;fixed:Record<number,Vec>}
 /** 빈 적재함 또는 고정 적재 상태에서 실제 상차 이벤트를 차례로 렌더링한다. SW_Browser_Scene_001 */
-export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initialCoords,workspace,stored}:Props) {
-  const host=useRef<HTMLDivElement>(null),api=useRef<{update:()=>void;home:()=>void}|null>(null);
-  const current=useRef({boxes,coords,truck,events,step,fixed,initialCoords,workspace,stored,priorityColors:true,exterior:false});
+export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initialCoords,workspace,stored,supply}:Props) {
+  const host=useRef<HTMLDivElement>(null),api=useRef<{update:()=>void;home:()=>void;truck:()=>void}|null>(null);
+  const current=useRef({boxes,coords,truck,events,step,fixed,initialCoords,workspace,stored,supply,priorityColors:true,exterior:false});
   const assetRef=useRef('탑차 에셋 로딩 중');
   const [priorityColors,setPriorityColors]=useState(true);
   const [exterior,setExterior]=useState(false),[assetStatus,setAssetStatus]=useState('탑차 에셋 로딩 중'),[error,setError]=useState('');
-  current.current={boxes,coords,truck,events,step,fixed,initialCoords,workspace,stored,priorityColors,exterior};assetRef.current=assetStatus;
+  current.current={boxes,coords,truck,events,step,fixed,initialCoords,workspace,stored,supply,priorityColors,exterior};assetRef.current=assetStatus;
   useEffect(()=>{
     const el=host.current!;let alive=true;
     let renderer:THREE.WebGLRenderer;
     try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}catch{setError('WebGL을 사용할 수 없습니다. 브라우저의 하드웨어 가속을 확인하세요.');return;}
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor('#e9eee7');renderer.outputColorSpace=THREE.SRGBColorSpace;
     el.appendChild(renderer.domElement);renderer.domElement.setAttribute('aria-label','선택 개체의 탑차 적재 배치 3D');
-    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.1,100);
-    const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxDistance=24;controls.minDistance=3;controls.maxPolarAngle=Math.PI*.49;
+    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.1,1000);
+    const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxDistance=300;controls.minDistance=3;controls.maxPolarAngle=Math.PI*.49;
     // 조작·데이터 변경 시에만 그린다. 감쇠 중 change 이벤트는 다음 프레임을 예약한다.
     let pendingFrame:number|null=null;
     function renderFrame(){pendingFrame=null;if(!alive)return;controls.update();renderer.render(scene,camera);}
@@ -35,6 +36,13 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     controls.addEventListener('change',invalidate);
     /** 보관 구역을 표시할 때는 차체 뒤쪽까지 화면에 담는다. */
     const home=()=>{
+      const supply=current.current.supply;if(supply){
+       const frame=truckFrame(current.current.truck),bounds=new THREE.Box3();
+       bounds.union(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...boxScenePosition(frame,supply.origin,[supply.width,supply.depth,0])),new THREE.Vector3(supply.depth/100,.1,supply.width/100)));
+       bounds.union(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...boxScenePosition(frame,[0,0,0],[current.current.truck.width,current.current.truck.depth,current.current.truck.height])),new THREE.Vector3(frame.depth,frame.height,frame.width)));
+       const center=bounds.getCenter(new THREE.Vector3()),radius=bounds.getSize(new THREE.Vector3()).length()/2,dist=radius/Math.sin(camera.fov*Math.PI/360)/Math.min(1,camera.aspect)*1.1;
+       controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(.8,1,.8).normalize().multiplyScalar(dist));controls.update();invalidate();return;
+      }
       if(current.current.workspace){camera.position.set(10.8,9.5,11);controls.target.set(2,1.4,0);}
       else {camera.position.set(9,8,9);controls.target.set(.2,1.5,0);}
       controls.update();invalidate();
@@ -67,8 +75,8 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
       if(model){model.scale.set(...frame.scale);model.traverse(n=>{if(n instanceof THREE.Mesh){const center=n.userData.originalCenter as THREE.Vector3|undefined;n.visible=c.exterior||!center||!(center.x>TRUCK_FRAME.front-.08&&center.y>TRUCK_FRAME.floor+.08);}});}
       const floor=new THREE.Mesh(cube,floorMaterial);floor.scale.set(d,.07,w);floor.position.set((frame.front+frame.rear)/2,frame.floor-.035,0);cargo.add(floor);
       const outline=new THREE.LineSegments(edges,lineMat);outline.scale.set(d,h,w);outline.position.set((frame.front+frame.rear)/2,frame.floor+h/2,0);cargo.add(outline);
-      const positions=new Map<number,Vec|null>(c.boxes.map((b,i)=>[b.id,c.initialCoords?.[i]??c.fixed[b.id]??null]));
-      const staged=new Set<number>();
+      const positions=new Map<number,Vec|null>(c.boxes.map((b,i)=>[b.id,c.initialCoords?.[i]??c.fixed[b.id]??c.supply?.positions[b.id]??null]));
+      const staged=new Set<number>(c.supply?c.boxes.filter(b=>!c.fixed[b.id]).map(b=>b.id):[]);
       for(const p of c.stored??[]){positions.set(p.box.id,p.pos);staged.add(p.box.id);}
       for(const e of c.events.slice(0,c.step)){
         if((e.kind==='out'||e.kind==='store')&&e.storage){positions.set(e.boxId,e.storage);staged.add(e.boxId);}
@@ -84,13 +92,13 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
         };
         overlay([left,0,0],[right-left,c.truck.depth,2],zoneMat);
         overlay([storageX,storageY,0],[storageWidth,storageDepth,2],storageMat);
+        if(c.supply)overlay(c.supply.origin,[c.supply.width,c.supply.depth,2],zoneMat);
         const path=event?.workerPath;
         if(path?.length){
           const size:Vec=[workerWidth+2*clearance,workerDepth+2*clearance,workerHeight+clearance];
-          overlay(event.kind==='load'||event.kind==='return'?path.at(-1)!:path[0],size,workerMat);
-          const attribute=pathGeometry.getAttribute('position');
-          path.forEach((p,i)=>attribute.setXYZ(i,...boxScenePosition(frame,p,[size[0],3,size[1]].map((_,j)=>j===0?size[0]:j===1?size[1]:3) as Vec)));
-          attribute.needsUpdate=true;pathGeometry.setDrawRange(0,path.length);pathGeometry.computeBoundingSphere();
+          overlay(path.at(-1)!,size,workerMat);
+          pathGeometry.setFromPoints(path.map(p=>new THREE.Vector3(...boxScenePosition(frame,p,[size[0],size[1],3]))));
+          pathGeometry.setDrawRange(0,path.length);pathGeometry.computeBoundingSphere();
           cargo.add(new THREE.Line(pathGeometry,pathMat));
         }
       }
@@ -105,7 +113,7 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
       }
       invalidate();
     };
-    api.current={update,home};update();
+    api.current={update,home,truck:()=>{camera.position.set(10.8,9.5,11);controls.target.set(2,1.4,0);controls.update();invalidate();}};update();
     if(captureRef)captureRef.current=()=>{update();controls.update();renderer.render(scene,camera);const image=renderer.domElement.toDataURL('image/png');if(image==='data:,')throw Error('3D 캡처 크기를 확인하세요.');return {image,assetStatus:assetRef.current,priorityColors:current.current.priorityColors};};
     new GLTFLoader().load(truckUrl,g=>{
       retain(g.scene);if(!alive){for(const r of resources)r.dispose();return;}
@@ -121,6 +129,7 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     const resize=new ResizeObserver(()=>{const width=el.clientWidth,height=el.clientHeight;renderer.setSize(width,height);camera.aspect=width/Math.max(height,1);camera.updateProjectionMatrix();invalidate();});resize.observe(el);
     return()=>{alive=false;api.current=null;if(captureRef)captureRef.current=null;if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);resize.disconnect();controls.removeEventListener('change',invalidate);controls.dispose();for(const r of resources)r.dispose();renderer.dispose();renderer.domElement.remove();};
   },[]);
-  useEffect(()=>{api.current?.update();},[boxes,coords,truck,events,step,fixed,exterior,initialCoords,workspace,priorityColors,stored]);
-  return <div className="scene-wrap"><div ref={host} className="scene"/>{error&&<p className="scene-error">{error}</p>}<div className="scene-toolbar"><button onClick={()=>api.current?.home()}>시점 복원</button><button aria-pressed={exterior} onClick={()=>setExterior(x=>!x)}>{exterior?'외벽 숨기기':'외벽 보기'}</button><button aria-pressed={priorityColors} onClick={()=>setPriorityColors(x=>!x)}>{priorityColors?'우선도 색상 켜짐':'우선도 색상 꺼짐'}</button></div><div className="priority-legend" hidden={!priorityColors}><span>1 먼저</span><i/><span>5 나중</span></div><div className="scene-caption"><span><i/> {assetStatus}</span>{workspace&&<span className="workspace-legend"><span><i/>중앙 작업 구역</span><span><i/>임시 보관 구역</span></span>}<span>드래그로 회전 · 휠로 확대</span></div></div>;
+  useEffect(()=>{api.current?.update();},[boxes,coords,truck,events,step,fixed,exterior,initialCoords,workspace,priorityColors,stored,supply]);
+  useEffect(()=>{api.current?.home();},[supply?.width,supply?.depth]);
+  return <div className="scene-wrap"><div ref={host} className="scene"/>{error&&<p className="scene-error">{error}</p>}<div className="scene-toolbar"><button onClick={()=>api.current?.home()}>전체 공간 보기</button><button onClick={()=>api.current?.truck()}>짐칸 보기</button><button aria-pressed={exterior} onClick={()=>setExterior(x=>!x)}>{exterior?'외벽 숨기기':'외벽 보기'}</button><button aria-pressed={priorityColors} onClick={()=>setPriorityColors(x=>!x)}>{priorityColors?'우선도 색상 켜짐':'우선도 색상 꺼짐'}</button></div><div className="priority-legend" hidden={!priorityColors}><span>1 먼저</span><i/><span>5 나중</span></div><div className="scene-caption"><span><i/> {assetStatus}</span>{workspace&&<span className="workspace-legend"><span><i/>중앙 작업 구역</span><span><i/>임시 보관 구역</span>{supply&&<span>상자 공급 공간</span>}</span>}<span>드래그로 회전 · 휠로 확대</span></div></div>;
 }

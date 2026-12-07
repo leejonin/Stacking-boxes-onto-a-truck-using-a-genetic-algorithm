@@ -3,6 +3,22 @@ import {fits,type Placed} from './packing';
 import {freeRegions,occupy,type Region} from './spaces';
 import {aisleBounds,inAisle,validGaps,workerRoute,type Workspace} from './workspace';
 import type {SpacePolicy} from './spacePolicy';
+import {priorityOrder} from './priority';
+
+/** 슬라브 분할선을 가로지르는 바닥 면 좌표도 실제 경계·지지·간격·경로로 검사한다. */
+export function floorFacePositions(box:Box,placed:Placed[],truck:Truck,workspace?:Workspace,policy?:SpacePolicy,limit=16,sideOnly=false):Vec[] {
+ const [w,d]=box.size,xs=new Set([0,truck.width-w]),ys=new Set([0,truck.depth-d]);
+ for(const p of placed){xs.add(p.pos[0]);xs.add(p.pos[0]+p.box.size[0]);xs.add(p.pos[0]-w);xs.add(p.pos[0]+p.box.size[0]-w);ys.add(p.pos[1]);ys.add(p.pos[1]+p.box.size[1]);ys.add(p.pos[1]-d);ys.add(p.pos[1]+p.box.size[1]-d);}
+ const out:Vec[]=[],front=placed.reduce((a,p)=>Math.min(a,p.pos[1]),Infinity),back=placed.reduce((a,p)=>Math.max(a,p.pos[1]+p.box.size[1]),-Infinity);
+ for(const y of [...ys].filter(y=>y>=0&&y+d<=truck.depth).sort((a,b)=>b-a))for(const x of [...xs].filter(x=>x>=0&&x+w<=truck.width)){
+  const pos:Vec=[x,y,0];
+  if(sideOnly&&workspace&&inAisle(box,pos,truck,workspace))continue;
+  if(policy&&Math.max(back,y+d)-Math.min(front,y)>policy.maxDepth+1e-7||!fits(box,pos,placed,truck))continue;
+  if(workspace&&(!validGaps([...placed,{box,pos}],truck,workspace)||!workerRoute({box,pos},placed,truck,workspace)))continue;
+  out.push(pos);if(out.length>=limit)return out;
+ }
+ return out;
+}
 
 /** 면/빈 구획의 단순 위치만 열거한다. 새 경로 탐색 없이 작업자 경로를 재사용한다. */
 export function accessiblePositions(box:Box,placed:Placed[],truck:Truck,workspace?:Workspace,policy?:SpacePolicy,regions?:Region[],admit?:(pos:Vec)=>boolean,stopAfter=Infinity):Vec[] {
@@ -56,7 +72,7 @@ export function* accessiblePackSteps(boxes:Box[],truck:Truck,rng:Random,fixed:Re
  let regions=freeRegions(placed,truck);
  const pending=rng.shuffle(boxes.filter(b=>!fixed[b.id]));
  const mode=rng.next();
- if(mode<.25)pending.sort((a,b)=>b.priority-a.priority||b.weight-a.weight);
+ if(mode<.25){if(policy&&boxes.length>=50){const rank=new Map(priorityOrder(boxes).reverse().map((b,i)=>[b.id,i]));pending.sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!);}else pending.sort((a,b)=>b.priority-a.priority||b.weight-a.weight);}
  else if(mode<.5)pending.sort((a,b)=>b.size[0]*b.size[1]-a.size[0]*a.size[1]||b.size[2]-a.size[2]);
  else if(mode<.65)pending.sort((a,b)=>b.size[1]-a.size[1]||b.size[0]-a.size[0]);
  // 나머지는 shuffle을 유지하여 같은 세 가지 배치만 반복 생성하지 않는다.
@@ -67,7 +83,8 @@ export function* accessiblePackSteps(boxes:Box[],truck:Truck,rng:Random,fixed:Re
    yield;
    if(coords.has(box.id))continue;
    // 간격에서 제외되는 위치에는 비싼 작업자 경로 검사를 반복하지 않는다.
-   let choices=accessiblePositions(box,placed,truck,workspace,policy,regions,workspace?pos=>validGaps([...placed,{box,pos}],truck,workspace):undefined,16);
+   let choices=accessiblePositions(box,placed,truck,workspace,policy,regions,workspace?pos=>(!policy||!sideOnly||!inAisle(box,pos,truck,workspace))&&validGaps([...placed,{box,pos}],truck,workspace):undefined,16);
+   if(policy&&!choices.length&&(pass>0||boxes.length>=50))choices=floorFacePositions(box,placed,truck,workspace,policy,16,sideOnly);
    if(workspace&&!choices.length)choices=accessiblePositions(box,placed,truck,workspace,policy,regions,undefined,16).filter(pos=>gapWitness([...placed,{box,pos}],pending.filter(b=>b.id!==box.id&&!coords.has(b.id)),truck,workspace,policy)!==null);
    if(workspace&&sideOnly)choices=choices.filter(p=>!inAisle(box,p,truck,workspace));
    if(!choices.length)continue;

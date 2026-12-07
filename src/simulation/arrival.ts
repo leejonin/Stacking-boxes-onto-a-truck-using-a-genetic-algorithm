@@ -1,3 +1,4 @@
+import {supplyLayout,outsideRoute,connectTransport} from '../domain/logistics';
 import { Random,type Box,type Vec,type Truck } from '../domain/model';
 import {simulateLoading} from './loading';
 import type {Workspace} from '../domain/workspace';
@@ -32,6 +33,9 @@ export class Arrival {
   process(truck:Truck,workspace:Workspace,factor:number):{loaded:number;stored:number;complete:boolean;reason:string} {
     this.local=true;const config=JSON.stringify([truck,workspace,factor]);if(this.checked===this.revision&&config===this.checkedConfig)return {loaded:0,stored:this.stored.length,complete:this.complete(truck,workspace,factor),reason:'상태 변화가 없어 재검사를 중단했습니다.'};
     const policy=createSpacePolicy(this.order,truck,factor),before=structuredClone({waiting:this.waiting,stored:this.stored,loaded:this.loaded,fixed:this.fixed,events:this.events,revision:this.revision,log:this.log});
+    const supply=supplyLayout(this.order,truck,workspace);
+    const outside=()=>[...this.waiting.map(box=>({box,pos:supply.positions[box.id]})),...this.stored];
+    const transport=(box:Box,from:Vec,to:Vec,inner:Vec[])=>connectTransport(box,from,to,inner,'in',outside(),truck,workspace,supply);
     let added=0,reason='';
     try{
       let changed=true;
@@ -42,7 +46,7 @@ export class Arrival {
           const placed=this.loaded.map(box=>({box,pos:this.fixed[box.id]}));
           const other=pending.filter(b=>b.id!==box.id&&!this.fixed[b.id]);
           const choices=accessiblePositions(box,placed,truck,workspace,policy);
-          let chosen:Vec|undefined;let defer='적재 가능한 위치가 없습니다.';
+          let movement:{boxPath:Vec[];workerPath:Vec[]}|null=null;let chosen:Vec|undefined;let defer='적재 가능한 위치가 없습니다.';
           for(const pos of choices){
             const next=[...placed,{box,pos}];
             if(gapWitness(next,other,truck,workspace,policy)===null){defer='허용 간격을 채울 알려진 상자가 없습니다.';continue;}
@@ -50,16 +54,20 @@ export class Arrival {
             if(forecastBlocker(box,pos,placed,other,truck,workspace,policy)!==null){defer='알려진 후순위 상자에 의해 하차 경로가 막힐 수 있습니다.';continue;}
             const check=simulate(next.map(p=>p.box),next.map(p=>p.pos),truck,false,true,workspace);
             if(!check.valid){defer=check.reason;continue;}
+            const staged=this.stored.find(p=>p.box.id===box.id),inner=workerRoute({box,pos},placed,truck,workspace);
+            movement=inner?transport(box,staged?.pos??supply.positions[box.id],pos,inner):null;
+            if(!movement){defer='공급 또는 보관 구역에서 짐칸까지 외부 운반 경로가 없습니다.';continue;}
             chosen=pos;break;
           }
           if(chosen){
             const staged=this.stored.find(p=>p.box.id===box.id);
-            this.events.push({kind:'load',boxId:box.id,from:staged?.pos??null,to:chosen,moves:0,mass:0,workerPath:workerRoute({box,pos:chosen},placed,truck,workspace)??undefined,storage:staged?.pos});
+            this.events.push({kind:'load',boxId:box.id,from:staged?.pos??supply.positions[box.id],to:chosen,moves:0,mass:0,...movement,fromZone:staged?'storage':'supply',toZone:'truck',storage:staged?.pos});
             this.fixed[box.id]=[...chosen];this.loaded.push(box);this.waiting=this.waiting.filter(b=>b.id!==box.id);this.stored=this.stored.filter(p=>p.box.id!==box.id);this.revision++;added++;changed=true;
             this.log.push(`로컬 상차 확정 #${box.id}${staged?' · 보관장 자리 해제':''}`);
           }else if(!this.stored.some(p=>p.box.id===box.id)){
-            const spot=storagePosition(box,this.stored,workspace);
-            if(spot){this.stored.push({box,pos:spot});this.waiting=this.waiting.filter(b=>b.id!==box.id);this.events.push({kind:'store',boxId:box.id,from:null,to:spot,storage:spot,moves:0,mass:0});this.revision++;this.log.push(`임시 보관 #${box.id} · ${defer}`);}
+            const offset:Vec=[(box.size[0]-workspace.workerWidth-2*workspace.clearance)/2,-workspace.workerDepth-2*workspace.clearance,0],from=supply.positions[box.id];let boxPath:Vec[]|null=null;
+            const spot=storagePosition(box,this.stored,workspace,pos=>!!(boxPath=outsideRoute(box,from,pos,outside(),truck,workspace,offset,supply)));
+            if(spot){this.stored.push({box,pos:spot});this.waiting=this.waiting.filter(b=>b.id!==box.id);this.events.push({kind:'store',boxId:box.id,from,to:spot,storage:spot,moves:0,mass:0,fromZone:'supply',toZone:'storage',boxPath:boxPath??undefined,workerPath:(boxPath as Vec[]|null)?.map(p=>[p[0]+offset[0],p[1]+offset[1],0])});this.revision++;this.log.push(`임시 보관 #${box.id} · ${defer}`);}
             else reason='임시 보관장이 포화되어 대기 목록에 남겼습니다.';
           }
         }

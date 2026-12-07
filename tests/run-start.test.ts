@@ -30,9 +30,15 @@ test('새 정책 Worker의 변경 입력·시간 제한·실패 후 재시작이
   assert.ok(generations.every(m=>m.generation.boxes.length===count&&m.generation.individuals.length===pop));
  }
  const limited=await run(712,100,731,4,45000);
- const error=limited.find(m=>m.type==='error');
- if(error){assert.match(error.message,/30초 탐색 한도/);assert.equal(limited.some(m=>m.type==='generation'),false);}
- else assert.equal(limited.filter(m=>m.type==='generation').length,2);
+ assert.equal(limited.some(m=>m.type==='error'),false,JSON.stringify(limited.at(-1)));
+ const hundred=limited.filter(m=>m.type==='generation');assert.equal(hundred.length,2);
+ assert.ok(hundred.every(m=>m.generation.individuals.every((p:any)=>p.evaluation.loaded===100&&p.unloading?.valid&&p.unloading.delivered===100)));
  assert.ok(limited.some(m=>m.type==='allocationProgress'&&m.elapsedMs>0&&m.attempts>0));
  const restarted=await run(713,20,2026,4);assert.equal(restarted.some(m=>m.type==='error'),false);assert.equal(restarted.filter(m=>m.type==='generation').length,2);
+ const defaults=await run(714,100,731,50,70000);assert.equal(defaults.some(m=>m.type==='error'),false,JSON.stringify(defaults.at(-1)));
+ const defaultGenerations=defaults.filter(m=>m.type==='generation').map(m=>m.generation);assert.equal(defaultGenerations.length,2);
+ assert.ok(defaultGenerations.every(g=>g.individuals.length===50&&g.individuals.every((p:any)=>p.evaluation.loaded===100&&p.unloading?.valid&&p.unloading.delivered===100)));
+ assert.ok(defaultGenerations.every(g=>new Set(g.individuals.map((p:any)=>JSON.stringify(p.coords))).size>1));
+ assert.ok(defaultGenerations[1].best>=defaultGenerations[0].best);
+ console.log(JSON.stringify({hundredDefaultPopulation:50,elapsed:defaultGenerations.map(g=>g.elapsed),best:defaultGenerations.map(g=>g.best)}));
 });

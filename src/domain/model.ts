@@ -1,3 +1,4 @@
+import type {Zone,WorkPlan,SupplyLayout} from './logistics';
 /** 배치 계산 공통 자료형. SW_Browser_Packing_001 */
 import type {Workspace} from './workspace';
 import type {SpacePolicy} from './spacePolicy';
@@ -7,10 +8,10 @@ export interface Box { id: number; size: Vec; weight: number; priority: number; 
 export interface Truck { width: number; depth: number; height: number }
 export interface Weights { base: number; moves: number; mass: number; space?: number }
 export interface Settings { population: number; generations: number; crossover: number; mutation: number; tournament: number; seed: number; mutationMode?:'fixed'|'unfixed';depthFactor?:number }
-export interface MoveEvent { kind: 'out' | 'return' | 'deliver' | 'load' | 'store'; boxId: number; from: Vec | null; to: Vec | null; moves: number; mass: number; workerPath?:Vec[]; storage?:Vec }
+export interface MoveEvent { kind: 'out' | 'return' | 'deliver' | 'load' | 'store'; boxId: number; from: Vec | null; to: Vec | null; moves: number; mass: number; workerPath?:Vec[]; storage?:Vec;fromZone?:Zone;toZone?:Zone;boxPath?:Vec[] }
 export interface Evaluation { valid: boolean; reason: string; moves: number; mass: number; delivered: number; events: MoveEvent[] }
-export interface LoadingEvaluation {valid:boolean;reason:string;moves:number;mass:number;loaded:number;loadedVolume:number;totalVolume:number;coverage:number;utilization:number;compactness:number;unloadedIds:number[];events:MoveEvent[];finalCoords:Vec[]}
-export interface Individual { id: string; generation: number; parents: string[]; operation: string; repaired: boolean; coords: Vec[]; loadOrder:number[]; unloadOrder?:number[]; unloading?:Omit<Evaluation,'events'>; evaluation: Omit<LoadingEvaluation, 'events'>; score: number; version: number;fitnessVersion?:2;spacePolicy?:SpacePolicy;inheritance?:number }
+export interface LoadingEvaluation {logistics?:{supply:SupplyLayout;plan:WorkPlan;supplyRemaining:number;storageRemaining:number;handlingMoves:number;buffered:number;peakStorage:number};valid:boolean;reason:string;moves:number;mass:number;loaded:number;loadedVolume:number;totalVolume:number;coverage:number;utilization:number;compactness:number;unloadedIds:number[];events:MoveEvent[];finalCoords:Vec[]}
+export interface Individual {workPlan?:WorkPlan; id: string; generation: number; parents: string[]; operation: string; repaired: boolean; coords: Vec[]; loadOrder:number[]; unloadOrder?:number[]; unloading?:Omit<Evaluation,'events'>; evaluation: Omit<LoadingEvaluation, 'events'>; score: number; version: number;fitnessVersion?:2;spacePolicy?:SpacePolicy;inheritance?:number }
 export interface Generation { number: number; individuals: Individual[]; best: number; mean: number; version: number; attempts: number; accepted: number; evaluations: number; elapsed: number; boxes?:Box[];fixed?:Record<number,Vec>;round?:number;weights?:Weights;settings?:Settings;objective?:'priority-unload';workspace?:Workspace;spacePolicy?:SpacePolicy;searchMetrics?:{repairAttempts:number;repairSuccesses:number;validCandidates:number;inheritance:number|null} }
 export const GRADES = [{name:'극소형', sum:80, mass:2}, {name:'소형', sum:100, mass:5}, {name:'중형', sum:120, mass:10}, {name:'대형', sum:140, mass:15}, {name:'특대형', sum:160, mass:20}];
 export const DEFAULT_WEIGHTS: Weights = { base: 100, moves: 10, mass: 1, space:20 };

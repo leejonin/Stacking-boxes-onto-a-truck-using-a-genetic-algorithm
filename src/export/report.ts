@@ -1,3 +1,4 @@
+import type {SupplyLayout} from '../domain/logistics';
 import {effectiveCrossover} from '../domain/ranges';
 import {priorityColor} from '../domain/priority';
 import type {Workspace} from '../domain/workspace';
@@ -10,7 +11,7 @@ export interface ResultSnapshot {
  schema:1; objective?:'priority-unload'; unloadRule?:string; completedAt:string; history:Generation[]; selected:Individual|null;
  truck:Truck; settings:Settings; workspace?:Workspace; inputSeed:number; batchCount:number; automatic:boolean;
  spacePolicy?:SpacePolicy;fitnessVersion?:2;completion?:{complete:boolean;pendingIds:number[]};
- weights:Record<number,Weights>; scene:{mode?:'loading'|'unloading';priorityColors?:boolean;initialCoords?:Vec[];image:string|null;step:number;totalSteps:number;events:MoveEvent[];boxes:Box[];fixed:Record<number,Vec>;assetStatus:string;error:string};
+ weights:Record<number,Weights>; scene:{supply?:SupplyLayout;mode?:'loading'|'unloading';priorityColors?:boolean;initialCoords?:Vec[];image:string|null;step:number;totalSteps:number;events:MoveEvent[];boxes:Box[];fixed:Record<number,Vec>;assetStatus:string;error:string};
 }
 export interface Graphic {name:string;svg:string;width:number;height:number}
 /** 라이브 실행 객체와 참조를 끊고 미완성 세대가 없는 완료 자료만 확정한다. */

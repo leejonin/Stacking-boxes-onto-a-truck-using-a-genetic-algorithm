@@ -1,0 +1,177 @@
+{
+  "version": "v0.0.4",
+  "dateKST": "2026-12-08T00:56:02.099465+09:00",
+  "condition": {
+    "boxes": 100,
+    "inputSeed": 731,
+    "gaSeed": 2026,
+    "population": 4,
+    "factor": 10,
+    "truck": [
+      220,
+      520,
+      220
+    ],
+    "storage": [
+      220,
+      200
+    ]
+  },
+  "localUI": [
+    {
+      "generation": 1,
+      "elapsedMs": 7682.0999999996275,
+      "evaluations": 5,
+      "attempts": 4,
+      "best": -6673.8,
+      "loaded": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "delivered": [
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "generation": 2,
+      "elapsedMs": 2951.5,
+      "evaluations": 12,
+      "attempts": 3,
+      "best": -6673.8,
+      "loaded": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "delivered": [
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "generation": 3,
+      "elapsedMs": 8000.199999999255,
+      "evaluations": 26,
+      "attempts": 4,
+      "best": -6673.8,
+      "loaded": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "delivered": [
+        100,
+        100,
+        100,
+        100
+      ]
+    }
+  ],
+  "regression": {
+    "passed": 141,
+    "failed": 0,
+    "durationMs": 200874.9767
+  },
+  "targeted": {
+    "passed": 14,
+    "failed": 0,
+    "durationMs": 50400.7753
+  },
+  "workerPopulation50": {
+    "movesWeight": 3.5,
+    "generationMs": [
+      6548.8133,
+      25672.2386
+    ],
+    "best": [
+      -4151.8,
+      -3993.2
+    ],
+    "fullLoadingAndDelivery": true
+  },
+  "enginePopulation50": {
+    "movesWeight": 10,
+    "generationMs": [
+      6067.0558,
+      19755.6662
+    ],
+    "best": [
+      -6673.8,
+      -6528.2
+    ],
+    "uniqueLayouts": [
+      3,
+      16
+    ],
+    "fullLoadingAndDelivery": true
+  },
+  "sourceSHA256": {
+    "src/main.tsx": "39bae6770766b8a776c82a4aa8883d272531a5e591e88bb6ae3eaba9e736b36e",
+    "src/style.css": "a97ccb5618f02fbfcca8ba115520d6424e9f42985ab6f503a684f783aa97b568",
+    "src/domain/accessiblePacking.ts": "ff0dceea96a7f48feadd1b044025d2e90b946d202a2204411e9fab35b8d26e84",
+    "src/domain/cohortPacking.ts": "30fe39cf297e91d18a89bb1a181ee1c3629e22f5d46f755a178beebafed77cd4",
+    "src/domain/gapRepair.ts": "13b7623c89ecc22782911ffd82c80fa5988079035023969209c48e8319c67e0d",
+    "src/domain/logistics.ts": "d25b303348041e712e2f10db8853f54e75ca105bf7b8b7f0fd1b1f84317b7b3d",
+    "src/domain/model.ts": "d70cf586eb1c483ffa1cdeee854e875fce906276664cede391e44a4f543f7e7f",
+    "src/domain/packing.ts": "d6430cd7ce56c34bd2789cd9e0de5347877f844f44b405ef441f0982027684bb",
+    "src/domain/priority.ts": "c13ae8211955facf60f0f08ed17e2b6942820ed6ed7554528e21643ff6811422",
+    "src/domain/ranges.ts": "2707d740160c5e04f97b10c0ff819c99f97041c3e18fdd68367e62563880a1cf",
+    "src/domain/scoreFormat.ts": "39204c94a24769777dbdcd2dd2257d8311d724ca0a5ae2929e10e8262059f6ca",
+    "src/domain/spacePolicy.ts": "de52b09c1507a6f7d81eb860fa430b274515e53b672727e4d70219787aa2b461",
+    "src/domain/spaces.ts": "0634f96e6cd3802f3aabcb7d37732889eff2b44c47fb6968af068f14c1b1f306",
+    "src/domain/supportPacking.ts": "d35e49bc26b7e0bb0663354615a308dfdd19db14987ab301b020f4a23d56e40c",
+    "src/domain/workspace.ts": "c17079b07a87cf74471f24db04707af5b49c27e4af719daba7f75552d4c6de36",
+    "src/domain/workspacePacking.ts": "ff167cff7b07f5506bc5911f93ffc1b0c9ed1c4b22d2762cfc2a83d38d4f82e7",
+    "src/export/files.ts": "241fcd4f5ebbcfa0bd423cc90dbb09861dcb134658201d4c04eb2fdcbd221f91",
+    "src/export/report.ts": "e8abf8477dc39aeea71efe467732c8867ddefd95223004ebad3243eae51eed07",
+    "src/ga/engine.ts": "d266d5e652bdba6d0cfb5577b737292bdd9af728ad1eaa2e9b0141e7ce58e08c",
+    "src/ga/experiments.ts": "db9c5e354439d0574d725dc8708197da206212d54083528ed4d4d9c3aaeb7b9c",
+    "src/ga/parameterExperiments.ts": "371db1e0397e954cd6c6039d6c8e525e05f60565f7e765ffdbced5ef1f2707f3",
+    "src/ga/partialRepair.ts": "cc62f493568df525bab4bca9db674a2bd88c4b473f6a3c4bd37fb4066de1e927",
+    "src/scene/truckFrame.ts": "05da51594a40b4d3c80aa6bed1fbae139b2531a70111ffb9d69b8a108cb98511",
+    "src/scene/TruckView.tsx": "842dcbd0dc8ced610cb2d38e8102e133ba23440f68b015076cd4c854b2565707",
+    "src/simulation/arrival.ts": "c8f4545439347664438fd0f77a3b2a997f083c1bc976f7baae24406da279cbe9",
+    "src/simulation/loading.ts": "54b76c784c090362abb1429552eaf1fe339c7fad943ae4a13cdb981729c293cf",
+    "src/simulation/logisticsLoading.ts": "f8cb9fbf138e9765b6cb756b01cef408de5c2f1d244627a57981f585e5c0d23b",
+    "src/simulation/objective.ts": "fcfe2db003b2a5e43682cf7b7015740930ab6e0f7494cd923fab83fa854ca983",
+    "src/simulation/priorityUnload.ts": "277845488153ba4decad0e45cfcebc77240027c1b3e8b361e2551759d8043470",
+    "src/simulation/supply.ts": "5038d2d988ca1d83bf19b6b8194e9ff85ec704f4ae17e3f45366aa83be171c17",
+    "src/simulation/unload.ts": "5d2f68594b9c8a8a10fce14cf7c4488f64435e6ab41bcde0a4c36c22d64dca2e",
+    "src/simulation/workspaceSupply.ts": "be3e975e4030af58c9ce36df0f1d99ca583c3335f3e96d4ef504e6e5ebdce731",
+    "src/ui/App.tsx": "de13223693f03b54452103012776d996d2286f24a0825084013ba8bcf64cf764",
+    "src/ui/GenerationTree.tsx": "8e305c363243a29da525207d97eb0e162dbe93ed990d1870e3754ba38b564626",
+    "src/ui/ResultExport.tsx": "7dbde2c511dad0e45f6c0a043c982e9119b50eb3d142d4f5a3bb03e54b95ec62",
+    "src/workers/evolution.ts": "6ce0d70bf682cb2251e1fe9fbff911af762ea49777f1b016ba85633184760f35",
+    "src/workers/searchBudget.ts": "aa768388df30d1f104dcbb199744696d9c5ed77b8480f3db4b2e97dffa9e1025",
+    "tests/allocation.test.ts": "09f65f39395be92bab58e4124a9e06969f1f6f99b096661792aa34e0b6173dc2",
+    "tests/domain.test.ts": "0e22f24c0fb07c37173401af20508af75d361f804e2d4e51c9eac51ccf4048ee",
+    "tests/export.test.ts": "d62e4438ec7328834ffcfb66d2aa2bb2132f868ac66c20f6e9bf19fadbfc0c43",
+    "tests/hundred.test.ts": "55d7d804183bc2eb76c490e20d3671169baf49ada3053ded8941df8e6c1a28b5",
+    "tests/improvement-integration.test.ts": "7b978bee25d11e4412ad2054ba9774c26ce3648f57fb26a414d787f10012c4c8",
+    "tests/improvement.test.ts": "18710a8711a30de949c20a55792de2b3b58d628c9cc744c5cda07a2a9c9767f4",
+    "tests/input-limit.test.ts": "938b814775e22ac8187391a47f2bfee67436c9e9d22293ef269fa3d8a22d435e",
+    "tests/large.test.ts": "74f2c1b99b179388bc4d5e63b6024a672b0b9b2b577ff9283f1169df8983bc59",
+    "tests/loading.test.ts": "5bd4702b608a4e9edd5856098899a8cd5b9fe4f5713744a011fe096a11264a96",
+    "tests/logistics.test.ts": "c4e0a32e7cb5932eb8b04757eb9aafb505ac4c47867691d0fb3b3728e10ddaa0",
+    "tests/nondefault.test.ts": "b6c63ffd083dfab7cfc4c034a0361d0a3c67efaaf3f9b272bc4a980b894e3148",
+    "tests/performance.test.ts": "773d4f8c89a4dc06e166398ca1e8436542002b972ef759a8ade8c224677186be",
+    "tests/priority.test.ts": "0330e4bae939af7d647e607fb5ea37f6dbec263d675fb71d64277731fe3a2580",
+    "tests/ranges.test.ts": "4c496e70f8636a614b3694c24a2f77c99b36167c82e751be8ccb01264b49790b",
+    "tests/run-start.test.ts": "98e76541096a2940a1e569e4850a2e0908f239d610b0af084b1384f5732ee851",
+    "tests/supply.test.ts": "ec2154805d5c7d1d3d2d5395c6cedd6bf777d9ca300aa0e081d5e74cc80ce6d0",
+    "tests/support-packing.test.ts": "9b2224ed85cb8c1c45804bade7ba56baa7df0a71d05a43857bf58d26a2796fe6",
+    "tests/truck-frame.test.ts": "f74adb12b571ae9a70d21db78b6ddf07dc7e9352380d4174d2174c9565927d47",
+    "tests/unloading-gate.test.ts": "8330459339a38e0ba0f9d07bb4ba4e2e075bee5e7397ff26a0938493647112bb",
+    "tests/workspace.test.ts": "9442435520993e2254a5026c8f998a581429b4648f79bb40bb147a75f43a226f",
+    "tests/fixtures/week14-100-731-near97.json": "e6d76e8f4708b64dbad44ebee87781bfdaf1a24a83fe2e80019b8cd91abe002a"
+  }
+}

@@ -176,7 +176,8 @@ test('기본 작업 공간을 안쪽 좌우부터 채우고 자동 공급에서 
   const expanded=history.find(generation=>generation.round===2)!;
   assert.ok(expanded.boxes!.length>count&&expanded.boxes!.length<count*2);
   const final=history.at(-1)!;
-  assert.ok(final.boxes!.length>expanded.boxes!.length);
+  // 실제 유한 창고 검사로 더 이른 회차에 포화될 수 있다. 빈 회차를 만들지 않고 확장한 완료 회차를 보존한다.
+  assert.ok(final.boxes!.length>=expanded.boxes!.length);
   assert.equal(suppliedRounds.at(-1),final.round);
   for(const generation of history){
     assert.equal(new Set(generation.boxes!.map(box=>box.id)).size,generation.boxes!.length);
