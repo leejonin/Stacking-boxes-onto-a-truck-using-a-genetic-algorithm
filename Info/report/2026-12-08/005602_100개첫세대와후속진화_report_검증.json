@@ -208,5 +208,32 @@
       6
     ],
     "fullLoadingAndDelivery": true
+  },
+  "deployment": {
+    "sourceCommit": "f5648bd193fbed2fb253e4d91a2d4fe542a11ef2",
+    "pagesCommit": "16c882bb1e7e7aa362c483639007fd73a2a84dc0",
+    "workflowRun": 47863112466,
+    "conclusion": "success",
+    "publicBundle": "assets/index-BFPpbOys.js",
+    "publicUI": {
+      "boxes": 100,
+      "inputSeed": 731,
+      "gaSeed": 2026,
+      "population": 50,
+      "generations": 2,
+      "completedIndividuals": 100,
+      "evaluations": 219,
+      "best": -6673.8,
+      "selected": "g2-i51",
+      "loaded": 100,
+      "delivered": 100,
+      "replayLastStep": 488,
+      "supplyRemaining": 0,
+      "storageRemaining": 0,
+      "truckRemaining": 0,
+      "consoleErrors": 0,
+      "confirmedAtKST": "2026-12-08 01:11:55",
+      "zipDownload": "unverified: automation continuation expired"
+    }
   }
 }
