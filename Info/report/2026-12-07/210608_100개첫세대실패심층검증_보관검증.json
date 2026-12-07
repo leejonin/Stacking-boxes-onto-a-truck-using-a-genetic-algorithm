@@ -1,0 +1,611 @@
+{
+  "boxes": [
+    {
+      "id": 1,
+      "size": [
+        70,
+        20,
+        30
+      ],
+      "weight": 2,
+      "priority": 2,
+      "grade": 1
+    },
+    {
+      "id": 2,
+      "size": [
+        60,
+        20,
+        20
+      ],
+      "weight": 2,
+      "priority": 1,
+      "grade": 1
+    }
+  ],
+  "coords": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      20,
+      0
+    ]
+  ],
+  "truck": {
+    "width": 80,
+    "depth": 40,
+    "height": 220
+  },
+  "workspace": {
+    "workerWidth": 50,
+    "workerDepth": 35,
+    "workerHeight": 170,
+    "clearance": 5,
+    "doorWidth": 80,
+    "doorHeight": 220,
+    "aisleWidth": 60,
+    "maxGap": 10,
+    "storageX": 0,
+    "storageY": -350,
+    "storageWidth": 70,
+    "storageDepth": 20
+  },
+  "result": [
+    {
+      "width": 70,
+      "loading": {
+        "valid": true,
+        "reason": "",
+        "moves": 2,
+        "mass": 4,
+        "loaded": 2,
+        "loadedVolume": 66000,
+        "totalVolume": 66000,
+        "coverage": 1,
+        "utilization": 0.09375,
+        "compactness": 0.09375,
+        "unloadedIds": [],
+        "events": [
+          {
+            "kind": "load",
+            "boxId": 1,
+            "from": null,
+            "to": [
+              0,
+              0,
+              0
+            ],
+            "moves": 0,
+            "mass": 0,
+            "workerPath": [
+              [
+                5,
+                -90,
+                0
+              ],
+              [
+                5,
+                -45,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "out",
+            "boxId": 1,
+            "from": [
+              0,
+              0,
+              0
+            ],
+            "to": null,
+            "moves": 1,
+            "mass": 2,
+            "workerPath": [
+              [
+                5,
+                -45,
+                0
+              ],
+              [
+                5,
+                -90,
+                0
+              ]
+            ],
+            "storage": [
+              0,
+              -350,
+              0
+            ]
+          },
+          {
+            "kind": "load",
+            "boxId": 2,
+            "from": null,
+            "to": [
+              0,
+              20,
+              0
+            ],
+            "moves": 1,
+            "mass": 2,
+            "workerPath": [
+              [
+                0,
+                -90,
+                0
+              ],
+              [
+                0,
+                -25,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "return",
+            "boxId": 1,
+            "from": null,
+            "to": [
+              0,
+              0,
+              0
+            ],
+            "moves": 2,
+            "mass": 4,
+            "workerPath": [
+              [
+                5,
+                -90,
+                0
+              ],
+              [
+                5,
+                -45,
+                0
+              ]
+            ],
+            "storage": [
+              0,
+              -350,
+              0
+            ]
+          }
+        ],
+        "finalCoords": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            20,
+            0
+          ]
+        ]
+      },
+      "unloading": {
+        "valid": true,
+        "reason": "",
+        "moves": 2,
+        "mass": 4,
+        "delivered": 2,
+        "events": [
+          {
+            "kind": "out",
+            "boxId": 1,
+            "from": [
+              0,
+              0,
+              0
+            ],
+            "to": null,
+            "moves": 1,
+            "mass": 2,
+            "workerPath": [
+              [
+                5,
+                -45,
+                0
+              ],
+              [
+                5,
+                -90,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "deliver",
+            "boxId": 2,
+            "from": [
+              0,
+              20,
+              0
+            ],
+            "to": null,
+            "moves": 1,
+            "mass": 2,
+            "workerPath": [
+              [
+                0,
+                -25,
+                0
+              ],
+              [
+                0,
+                -90,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "return",
+            "boxId": 1,
+            "from": null,
+            "to": [
+              0,
+              0,
+              0
+            ],
+            "moves": 2,
+            "mass": 4,
+            "workerPath": [
+              [
+                5,
+                -90,
+                0
+              ],
+              [
+                5,
+                -45,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "deliver",
+            "boxId": 1,
+            "from": [
+              0,
+              0,
+              0
+            ],
+            "to": null,
+            "moves": 2,
+            "mass": 4,
+            "workerPath": [
+              [
+                5,
+                -45,
+                0
+              ],
+              [
+                5,
+                -90,
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "noRelocationLoading": {
+        "valid": true,
+        "reason": "",
+        "moves": 0,
+        "mass": 0,
+        "loaded": 2,
+        "loadedVolume": 66000,
+        "totalVolume": 66000,
+        "coverage": 1,
+        "utilization": 0.09375,
+        "compactness": 0.09375,
+        "unloadedIds": [],
+        "events": [
+          {
+            "kind": "load",
+            "boxId": 2,
+            "from": null,
+            "to": [
+              0,
+              20,
+              0
+            ],
+            "moves": 0,
+            "mass": 0,
+            "workerPath": [
+              [
+                0,
+                -90,
+                0
+              ],
+              [
+                0,
+                -25,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "load",
+            "boxId": 1,
+            "from": null,
+            "to": [
+              0,
+              0,
+              0
+            ],
+            "moves": 0,
+            "mass": 0,
+            "workerPath": [
+              [
+                5,
+                -90,
+                0
+              ],
+              [
+                5,
+                -45,
+                0
+              ]
+            ]
+          }
+        ],
+        "finalCoords": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            20,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "width": 69,
+      "loading": {
+        "valid": false,
+        "reason": "상차 임시 보관 구역에 남은 자리가 없습니다.",
+        "moves": 0,
+        "mass": 0,
+        "loaded": 1,
+        "loadedVolume": 42000,
+        "totalVolume": 66000,
+        "coverage": 0.5681818181818181,
+        "utilization": 0.05965909090909091,
+        "compactness": 0.11931818181818182,
+        "unloadedIds": [
+          2
+        ],
+        "events": [
+          {
+            "kind": "load",
+            "boxId": 1,
+            "from": null,
+            "to": [
+              0,
+              0,
+              0
+            ],
+            "moves": 0,
+            "mass": 0,
+            "workerPath": [
+              [
+                5,
+                -90,
+                0
+              ],
+              [
+                5,
+                -45,
+                0
+              ]
+            ]
+          }
+        ],
+        "finalCoords": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            -1,
+            -1,
+            -1
+          ]
+        ]
+      },
+      "unloading": {
+        "valid": true,
+        "reason": "",
+        "moves": 2,
+        "mass": 4,
+        "delivered": 2,
+        "events": [
+          {
+            "kind": "out",
+            "boxId": 1,
+            "from": [
+              0,
+              0,
+              0
+            ],
+            "to": null,
+            "moves": 1,
+            "mass": 2,
+            "workerPath": [
+              [
+                5,
+                -45,
+                0
+              ],
+              [
+                5,
+                -90,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "deliver",
+            "boxId": 2,
+            "from": [
+              0,
+              20,
+              0
+            ],
+            "to": null,
+            "moves": 1,
+            "mass": 2,
+            "workerPath": [
+              [
+                0,
+                -25,
+                0
+              ],
+              [
+                0,
+                -90,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "return",
+            "boxId": 1,
+            "from": null,
+            "to": [
+              0,
+              0,
+              0
+            ],
+            "moves": 2,
+            "mass": 4,
+            "workerPath": [
+              [
+                5,
+                -90,
+                0
+              ],
+              [
+                5,
+                -45,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "deliver",
+            "boxId": 1,
+            "from": [
+              0,
+              0,
+              0
+            ],
+            "to": null,
+            "moves": 2,
+            "mass": 4,
+            "workerPath": [
+              [
+                5,
+                -45,
+                0
+              ],
+              [
+                5,
+                -90,
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "noRelocationLoading": {
+        "valid": true,
+        "reason": "",
+        "moves": 0,
+        "mass": 0,
+        "loaded": 2,
+        "loadedVolume": 66000,
+        "totalVolume": 66000,
+        "coverage": 1,
+        "utilization": 0.09375,
+        "compactness": 0.09375,
+        "unloadedIds": [],
+        "events": [
+          {
+            "kind": "load",
+            "boxId": 2,
+            "from": null,
+            "to": [
+              0,
+              20,
+              0
+            ],
+            "moves": 0,
+            "mass": 0,
+            "workerPath": [
+              [
+                0,
+                -90,
+                0
+              ],
+              [
+                0,
+                -25,
+                0
+              ]
+            ]
+          },
+          {
+            "kind": "load",
+            "boxId": 1,
+            "from": null,
+            "to": [
+              0,
+              0,
+              0
+            ],
+            "moves": 0,
+            "mass": 0,
+            "workerPath": [
+              [
+                5,
+                -90,
+                0
+              ],
+              [
+                5,
+                -45,
+                0
+              ]
+            ]
+          }
+        ],
+        "finalCoords": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            20,
+            0
+          ]
+        ]
+      }
+    }
+  ]
+}
