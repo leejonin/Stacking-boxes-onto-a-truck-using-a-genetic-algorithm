@@ -2,11 +2,14 @@ import {effectiveCrossover} from '../domain/ranges';
 import {priorityColor} from '../domain/priority';
 import type {Workspace} from '../domain/workspace';
 import type {Generation,Individual,Settings,Truck,Weights,MoveEvent,Box,Vec} from '../domain/model';
+import {occupiedDepth,type SpacePolicy} from '../domain/spacePolicy';
+import {formatScore} from '../domain/scoreFormat';
 
 /** 완료 버튼 시점에만 생성하는 불변 내보내기 자료. SW_Browser_ResultExport_001 */
 export interface ResultSnapshot {
  schema:1; objective?:'priority-unload'; unloadRule?:string; completedAt:string; history:Generation[]; selected:Individual|null;
  truck:Truck; settings:Settings; workspace?:Workspace; inputSeed:number; batchCount:number; automatic:boolean;
+ spacePolicy?:SpacePolicy;fitnessVersion?:2;completion?:{complete:boolean;pendingIds:number[]};
  weights:Record<number,Weights>; scene:{mode?:'loading'|'unloading';priorityColors?:boolean;initialCoords?:Vec[];image:string|null;step:number;totalSteps:number;events:MoveEvent[];boxes:Box[];fixed:Record<number,Vec>;assetStatus:string;error:string};
 }
 export interface Graphic {name:string;svg:string;width:number;height:number}
@@ -30,13 +33,18 @@ const priorityResult=(s:ResultSnapshot)=>s.objective==='priority-unload'||!!s.se
 export const snapshotUnloadRule=(s:ResultSnapshot)=>s.unloadRule??'우선도 5부터 · 같은 우선도는 ID 오름차순';
 function metadata(s:ResultSnapshot,gs:Generation[]):string[] {
  const costLabel=priorityResult(s)?'하차재이동':'재배치';
+ const policies=gs.filter((g,i)=>g.spacePolicy&&(i===0||g.round!==gs[i-1].round));
  const versions=[...new Set(gs.map(g=>g.version))],seeds=[...new Set(gs.filter(g=>g.settings).map(g=>`R${g.round??1}: ${g.settings!.seed}`))];
  const seedLines:string[]=[];for(let i=0;i<seeds.length;i+=6)seedLines.push('범위 내 회차별 GA seed | '+seeds.slice(i,i+6).join(' · '));
  return [...(priorityResult(s)?[`목적: 우선도 순 하차 재이동 최소화 | ${snapshotUnloadRule(s)}`]:[]),`완료 ${date(s)} | 세대 ${gs[0]?.number??0}–${gs.at(-1)?.number??0} | 공급 회차 ${[...new Set(gs.map(g=>g.round??1))].join(', ')}`,
+ ...(s.completion&&!s.completion.complete?[`전체 작업 미완료 | 마지막 완료 회차 결과 | 미완료 회차 할당 ID ${s.completion.pendingIds.join(', ')}`]:[]),
+ ...policies.map(g=>`R${g.round??1} 공간 하드 제약 v2 | 계수 ${g.spacePolicy!.factor} | 할당 부피 ${g.spacePolicy!.totalVolume}cm³ | 깊이 한도 ${fmt(g.spacePolicy!.maxDepth)}cm`),
+ ...(!policies.length&&s.spacePolicy?[`공간 하드 제약 v2 | 계수 ${s.spacePolicy.factor} | 할당 부피 ${s.spacePolicy.totalVolume}cm³ | 깊이 한도 ${fmt(s.spacePolicy.maxDepth)}cm`]:[]),
+ ...(s.selected?.spacePolicy?[`선택 개체 점유 깊이 ${fmt(occupiedDepth(s.history.find(g=>g.number===s.selected!.generation)?.boxes??s.scene.boxes,s.selected.coords))}cm / 한도 ${fmt(s.selected.spacePolicy.maxDepth)}cm`]:[]),
  `짐칸 ${s.truck.width}×${s.truck.depth}×${s.truck.height} cm | 회당 할당 ${s.batchCount}개 | ${s.automatic?'자동 공급':'고정 입력'} | 입력 seed ${s.inputSeed}`,
  `집단 ${s.settings.population} | 교차 입력 ${s.settings.crossover} (실제 ${effectiveCrossover(s.settings.crossover)*100}%) | 변이 ${s.settings.mutation} | k=${s.settings.tournament} | 최초 GA seed ${s.settings.seed} | 회차당 ${s.settings.generations}세대`,
  ...(s.workspace?[`작업 공간 | 작업자 ${s.workspace.workerWidth}×${s.workspace.workerDepth}×${s.workspace.workerHeight}cm | 여유 ${s.workspace.clearance}cm | 중앙 ${s.workspace.aisleWidth}cm | 간격 ${s.workspace.maxGap}cm`]:[]),
- ...seedLines,...versions.map(v=>{const w=s.weights[v];return w?`가중치 v${v}: ${w.base}×적재율 + ${w.space??20}×공간집중도 − ${w.moves}×${costLabel}횟수 − ${w.mass}×${costLabel}kg`:`가중치 v${v}: 기록 없음 (추정하지 않음)`;})];
+ ...seedLines,...versions.map(v=>{const w=s.weights[v];return w?(s.fitnessVersion===2||s.selected?.fitnessVersion===2||s.spacePolicy)?`가중치 v${v}: 100 − ${w.moves}×${costLabel}횟수 − ${w.mass}×${costLabel}kg | 전량 적재·공간 기준 필수`:`가중치 v${v}: ${w.base}×적재율 + ${w.space??20}×공간집중도 − ${w.moves}×${costLabel}횟수 − ${w.mass}×${costLabel}kg`:`가중치 v${v}: 기록 없음 (추정하지 않음)`;})];
 }
 function frame(s:ResultSnapshot,gs:Generation[],title:string,width:number,bodyHeight:number,body:(top:number)=>string,notes:string[]=[]):Graphic {
  const meta=metadata(s,gs),top=100+meta.length*25,height=top+bodyHeight+90+notes.length*23;
@@ -65,7 +73,7 @@ function chart(s:ResultSnapshot,gs:Generation[],kind:GraphicKind,title:string,un
   const x=(g:Generation)=>gs.length===1?(x0+x1)/2:x0+(g.number-gs[0].number)/Math.max(1,gs.at(-1)!.number-gs[0].number)*(x1-x0),y=(v:number)=>y1-(v-min)/(max-min)*plotH;
   let out=text(x0,y0-25,unit,15);
   series.forEach((a,i)=>{out+=line(260+i*360,y0-30,295+i*360,y0-30,a.color,'stroke-width="3"')+text(305+i*360,y0-25,a.label,16,a.color);});
-  for(let i=0;i<=5;i++){const v=min+(max-min)*i/5,py=y(v);out+=line(x0,py,x1,py)+text(x0-15,py+5,fmt(v),14,C.muted,'text-anchor="end"');}
+  for(let i=0;i<=5;i++){const v=min+(max-min)*i/5,py=y(v);out+=line(x0,py,x1,py)+text(x0-15,py+5,(unit==='점'?formatScore(v):fmt(v)),14,C.muted,'text-anchor="end"');}
   out+=line(x0,y1,x1,y1,C.ink);
   const step=Math.max(1,Math.ceil(gs.length/12));gs.forEach((g,i)=>{if(i%step===0||i===gs.length-1)out+=text(x(g),y1+27,g.number,14,C.muted,'text-anchor="middle"');});
   out+=text(x1,y1+54,'세대',15,C.muted,'text-anchor="end"');
@@ -88,7 +96,7 @@ function summary(s:ResultSnapshot,gs:Generation[]):Graphic {
   let out=text(40,top+30,`완성 ${gs.length}세대 · 선택 개체 ${s.selected?.id??'없음'} · 공급·가중치 경계 ${segments(gs).length}구간`,20);
   const cols=[40,145,275,450,610,795,970,1140,1300,1430],headers=['세대','회차/v','최고 점수','평균 점수','최고 개체 적재','부피 활용 %',priorityResult(s)?'하차 재이동 회':'재배치 회',priorityResult(s)?'하차 중량 kg':'중량 kg','평가 누적','시간 ms'];
   headers.forEach((h,i)=>out+=text(cols[i],top+80,h,15,C.muted));
-  gs.forEach((g,i)=>{const b=best(g),py=top+119+i*38;out+=line(40,py+10,1560,py+10);[g.number,`${g.round??1}/v${g.version}`,fmt(g.best),fmt(g.mean),`${b.evaluation.loaded}/${g.boxes?.length??b.coords.length}`,fmt(b.evaluation.utilization*100),fmt(cost(b).moves),fmt(cost(b).mass),fmt(g.evaluations),fmt(g.elapsed)].forEach((v,j)=>out+=text(cols[j],py,v,15));});return out;
+  gs.forEach((g,i)=>{const b=best(g),py=top+119+i*38;out+=line(40,py+10,1560,py+10);[g.number,`${g.round??1}/v${g.version}`,formatScore(g.best),formatScore(g.mean),`${b.evaluation.loaded}/${g.boxes?.length??b.coords.length}`,fmt(b.evaluation.utilization*100),fmt(cost(b).moves),fmt(cost(b).mass),fmt(g.evaluations),fmt(g.elapsed)].forEach((v,j)=>out+=text(cols[j],py,v,15));});return out;
  },['재배치·적재·활용률 열은 각 세대 최고 점수 개체의 수치입니다. 시간은 Worker 세대 생성 경과 시간입니다.']);
 }
 /** 화면 가상화와 독립적으로 전체 집단을 페이지별 출력한다. 부모가 페이지 밖이면 실제 ID를 남긴다. */
@@ -104,7 +112,7 @@ export function roadmaps(s:ResultSnapshot,gs:Generation[]):Graphic[] {
     g.individuals.slice(c,c+cols).forEach((p,j)=>{const x=175+j*cell,isBest=p.score===g.best,isSelected=p.id===s.selected?.id;
      for(const parent of p.parents){const a=loc.get(parent);if(a)edges+=`<path d="M${x+nodeW/2},${y+126} C${x+nodeW/2},${y+160} ${a.x+nodeW/2},${a.y-24} ${a.x+nodeW/2},${a.y}" fill="none" stroke="#9aafa4" stroke-width="1.5"/>`;}
      nodes+=`<g><title>${escapeXml(JSON.stringify({id:p.id,parents:p.parents,score:p.score,operation:p.operation}))}</title><rect x="${x}" y="${y}" width="${nodeW}" height="126" rx="9" fill="${isBest?'#deefe2':'white'}" stroke="${isSelected?C.orange:isBest?C.green:C.line}" stroke-width="${isSelected?3:1.5}"/>`;
-     nodes+=text(x+8,y+20,`#${c+j+1} ${isBest?'BEST':''}`,13,C.green)+text(x+8,y+43,fmt(p.score)+'점',20)+text(x+8,y+63,p.id,10)+text(x+8,y+80,`${p.evaluation.loaded}개 / ${cost(p).moves}회 / ${fmt(cost(p).mass)}kg`,11)+text(x+8,y+96,p.operation.slice(0,19),10,C.muted);
+     nodes+=text(x+8,y+20,`#${c+j+1} ${isBest?'BEST':''}`,13,C.green)+text(x+8,y+43,formatScore(p.score)+'점',20)+text(x+8,y+63,p.id,10)+text(x+8,y+80,`${p.evaluation.loaded}개 / ${cost(p).moves}회 / ${fmt(cost(p).mass)}kg`,11)+text(x+8,y+96,p.operation.slice(0,19),10,C.muted);
      p.parents.slice(0,2).forEach((id,k)=>nodes+=text(x+8,y+109+k*11,`← ${id}`,9,C.muted));nodes+='</g>';
     });});return edges+nodes+text(40,top+chunk.length*rowH+30,'↑ 진화 방향 · 녹색=세대 최고 · 주황 테두리=완료 시 선택 개체 · 부모 ID는 페이지 밖 연결도 표시',16);
   },['각 노드: 점수·고유 개체 ID·적재 개수·재배치 회/중량·생성 방식·실제 부모 ID. 모든 개체를 분할 출력합니다.','선은 같은 페이지 안 부모 연결만 그립니다. 공급 경계에 원래 기록되지 않은 부모는 만들지 않습니다.']));

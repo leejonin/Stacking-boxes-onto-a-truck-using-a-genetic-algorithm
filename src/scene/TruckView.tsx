@@ -5,20 +5,21 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {aisleBounds,type Workspace} from '../domain/workspace';
 import {priorityColor} from '../domain/priority';
 import type { Box,Vec,Truck,MoveEvent } from '../domain/model';
+import type {Placed} from '../domain/packing';
 import { truckFrame,boxScenePosition,TRUCK_FRAME } from './truckFrame';
 import truckUrl from '../../Asset/7-5-t-class-box-truck-with-roll-up-door.glb?url';
 import palletUrl from '../../Asset/aws-warehouse/ClutteringC_01.glb?url';
 const COLORS=['#d4aa74','#94bb9b','#c4ae82','#8babb0','#c28a65'];
 export type SceneCapture=()=>{image:string;assetStatus:string;priorityColors:boolean};
-interface Props {workspace?:Workspace;initialCoords?:Vec[];captureRef?:{current:SceneCapture|null};boxes:Box[];coords:Vec[];truck:Truck;events:MoveEvent[];step:number;fixed:Record<number,Vec>}
+interface Props {workspace?:Workspace;stored?:Placed[];initialCoords?:Vec[];captureRef?:{current:SceneCapture|null};boxes:Box[];coords:Vec[];truck:Truck;events:MoveEvent[];step:number;fixed:Record<number,Vec>}
 /** 빈 적재함 또는 고정 적재 상태에서 실제 상차 이벤트를 차례로 렌더링한다. SW_Browser_Scene_001 */
-export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initialCoords,workspace}:Props) {
+export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initialCoords,workspace,stored}:Props) {
   const host=useRef<HTMLDivElement>(null),api=useRef<{update:()=>void;home:()=>void}|null>(null);
-  const current=useRef({boxes,coords,truck,events,step,fixed,initialCoords,workspace,priorityColors:true,exterior:false});
+  const current=useRef({boxes,coords,truck,events,step,fixed,initialCoords,workspace,stored,priorityColors:true,exterior:false});
   const assetRef=useRef('탑차 에셋 로딩 중');
   const [priorityColors,setPriorityColors]=useState(true);
   const [exterior,setExterior]=useState(false),[assetStatus,setAssetStatus]=useState('탑차 에셋 로딩 중'),[error,setError]=useState('');
-  current.current={boxes,coords,truck,events,step,fixed,initialCoords,workspace,priorityColors,exterior};assetRef.current=assetStatus;
+  current.current={boxes,coords,truck,events,step,fixed,initialCoords,workspace,stored,priorityColors,exterior};assetRef.current=assetStatus;
   useEffect(()=>{
     const el=host.current!;let alive=true;
     let renderer:THREE.WebGLRenderer;
@@ -68,8 +69,9 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
       const outline=new THREE.LineSegments(edges,lineMat);outline.scale.set(d,h,w);outline.position.set((frame.front+frame.rear)/2,frame.floor+h/2,0);cargo.add(outline);
       const positions=new Map<number,Vec|null>(c.boxes.map((b,i)=>[b.id,c.initialCoords?.[i]??c.fixed[b.id]??null]));
       const staged=new Set<number>();
+      for(const p of c.stored??[]){positions.set(p.box.id,p.pos);staged.add(p.box.id);}
       for(const e of c.events.slice(0,c.step)){
-        if(e.kind==='out'&&e.storage){positions.set(e.boxId,e.storage);staged.add(e.boxId);}
+        if((e.kind==='out'||e.kind==='store')&&e.storage){positions.set(e.boxId,e.storage);staged.add(e.boxId);}
         else {positions.set(e.boxId,e.to);staged.delete(e.boxId);}
       }
       const event=c.events[c.step-1],active=event?.boxId;
@@ -119,6 +121,6 @@ export function TruckView({boxes,coords,truck,events,step,fixed,captureRef,initi
     const resize=new ResizeObserver(()=>{const width=el.clientWidth,height=el.clientHeight;renderer.setSize(width,height);camera.aspect=width/Math.max(height,1);camera.updateProjectionMatrix();invalidate();});resize.observe(el);
     return()=>{alive=false;api.current=null;if(captureRef)captureRef.current=null;if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);resize.disconnect();controls.removeEventListener('change',invalidate);controls.dispose();for(const r of resources)r.dispose();renderer.dispose();renderer.domElement.remove();};
   },[]);
-  useEffect(()=>{api.current?.update();},[boxes,coords,truck,events,step,fixed,exterior,initialCoords,workspace,priorityColors]);
+  useEffect(()=>{api.current?.update();},[boxes,coords,truck,events,step,fixed,exterior,initialCoords,workspace,priorityColors,stored]);
   return <div className="scene-wrap"><div ref={host} className="scene"/>{error&&<p className="scene-error">{error}</p>}<div className="scene-toolbar"><button onClick={()=>api.current?.home()}>시점 복원</button><button aria-pressed={exterior} onClick={()=>setExterior(x=>!x)}>{exterior?'외벽 숨기기':'외벽 보기'}</button><button aria-pressed={priorityColors} onClick={()=>setPriorityColors(x=>!x)}>{priorityColors?'우선도 색상 켜짐':'우선도 색상 꺼짐'}</button></div><div className="priority-legend" hidden={!priorityColors}><span>1 먼저</span><i/><span>5 나중</span></div><div className="scene-caption"><span><i/> {assetStatus}</span>{workspace&&<span className="workspace-legend"><span><i/>중앙 작업 구역</span><span><i/>임시 보관 구역</span></span>}<span>드래그로 회전 · 휠로 확대</span></div></div>;
 }

@@ -3,9 +3,12 @@ import { Random,type Box,type Truck,type Settings,type Weights } from '../domain
 import type {Workspace} from '../domain/workspace';
 import {workspacePack} from '../domain/workspacePacking';
 import { pack } from '../domain/packing';
-export interface ExperimentRow { condition:string;seed:number;gaScore:number;randomScore:number;gaMoves:number;randomMoves:number;gaMass:number;randomMass:number;gaLoaded:number;randomLoaded:number;gaVolume:number;randomVolume:number;budget:number;randomEvaluations:number;validRatio:number }
+import type {SpacePolicy} from '../domain/spacePolicy';
+import {parameterExperiments} from './parameterExperiments';
+export interface ExperimentRow { condition:string;seed:number;gaScore:number;randomScore:number;gaMoves:number;randomMoves:number;gaMass:number;randomMass:number;gaLoaded:number;randomLoaded:number;gaVolume:number;randomVolume:number;budget:number;randomEvaluations:number;validRatio:number;status?:string;reason?:string;elapsed?:number;generations?:number;randomStatus?:string;randomReason?:string;randomElapsed?:number;requestedBudget?:number;spacePolicy?:SpacePolicy;metrics?:Engine['searchMetrics'];coords?:import('../domain/model').Vec[];loadOrder?:number[] }
 /** 동일 후보 평가 예산·상자 목록으로 3개 seed와 계획서의 9개 조건을 비교한다. */
-export async function runExperiments(boxes:Box[],truck:Truck,settings:Settings,weights:Weights,cancel:()=>boolean,progress:(s:string)=>void,priorityUnloading=false,workspace?:Workspace):Promise<ExperimentRow[]> {
+export async function runExperiments(boxes:Box[],truck:Truck,settings:Settings,weights:Weights,cancel:()=>boolean,progress:(s:string)=>void,priorityUnloading=false,workspace?:Workspace,spacePolicy?:SpacePolicy):Promise<ExperimentRow[]> {
+  if(spacePolicy)return parameterExperiments(boxes,truck,weights,spacePolicy,workspace,cancel,progress);
   const result:ExperimentRow[]=[];
   const conditions=[...[(priorityUnloading ? .1 : 0),.6,.9].map(c=>({name:`교차 ${c}`,patch:{crossover:c}})),...[2,3,5].map(k=>({name:`선택 k=${k}`,patch:{tournament:k}})),...[(priorityUnloading ? .01 : 0),.05,.2].map(m=>({name:`변이 ${m}`,patch:{mutation:m}}))];
   for(const c of conditions)for(const seed of [11,29,47]) {

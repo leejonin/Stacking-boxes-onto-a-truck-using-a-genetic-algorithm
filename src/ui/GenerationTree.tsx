@@ -1,5 +1,6 @@
 import { useEffect,useRef,useState } from 'react';
 import type { Generation,Individual } from '../domain/model';
+import {formatScore} from '../domain/scoreFormat';
 const ROW=132,CELL=92,LEFT=96;
 /** 화면에 보이는 세대 행만 그리되 실제 부모 ID의 연결을 표시한다. SW_Browser_EvolutionView_001 */
 export function GenerationTree({history,selected,onSelect,follow,setFollow}:{history:Generation[];selected:string;onSelect:(p:Individual)=>void;follow:boolean;setFollow:(b:boolean)=>void}) {
@@ -18,7 +19,7 @@ export function GenerationTree({history,selected,onSelect,follow,setFollow}:{his
       </svg>
       {reversed.slice(start,end).map((g,offset)=>{const row=start+offset;return <section className="generation-row" key={g.number} style={{top:row*ROW,width}} aria-label={`${g.number}세대`}>
         <div className="generation-label"><b>{String(g.number).padStart(2,'0')}</b><span>세대</span><small>v{g.version}</small></div>
-        <div className="individuals">{g.individuals.map((p,i)=><button key={p.id} className={`individual ${selected===p.id?'selected':''} ${p.score===g.best?'best':''}`} onClick={()=>onSelect(p)} title={`${p.id} · ${p.operation}${p.repaired?' · 배치 수정':''} · 부모 ${p.parents.join(', ')||'없음'}`} aria-label={`${g.number}세대 개체 ${i+1}, 점수 ${p.score}`}><span className="node-symbol">{p.operation==='엘리트'?'◆':'▥'}</span><b>{p.score.toFixed(1)}</b><small>#{i+1}{p.score===g.best?' · BEST':''}</small></button>)}</div>
+        <div className="individuals">{g.individuals.map((p,i)=><button key={p.id} className={`individual ${selected===p.id?'selected':''} ${p.score===g.best?'best':''}`} onClick={()=>onSelect(p)} title={`${p.id} · ${p.operation}${p.repaired?' · 배치 수정':''} · 부모 ${p.parents.join(', ')||'없음'}`} aria-label={`${g.number}세대 개체 ${i+1}, 점수 ${p.score}`}><span className="node-symbol">{p.operation==='엘리트'?'◆':'▥'}</span><b>{formatScore(p.score)}</b><small>#{i+1}{p.score===g.best?' · BEST':''}</small></button>)}</div>
       </section>;})}
     </div>}
   </div>;

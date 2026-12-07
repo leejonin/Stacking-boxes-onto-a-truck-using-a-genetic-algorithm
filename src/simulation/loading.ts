@@ -2,6 +2,7 @@ import type {Box,Vec,Truck,Weights,LoadingEvaluation,MoveEvent} from '../domain/
 import {type Placed,validateLayout,fits,blockers,supported} from '../domain/packing';
 
 import {inAisle,storagePosition,validGaps,workerRoute,type Workspace} from '../domain/workspace';
+import {depthViolation,type SpacePolicy} from '../domain/spacePolicy';
 
 /** 전체 적재의 필요조건만 빠르게 검사한다. 통과해도 실제 경로·재배치 평가는 생략하지 않는다. */
 export function completeSupportOrder(boxes:Box[],coords:Vec[],order:number[],fixed:Record<number,Vec>={}):boolean {
@@ -12,7 +13,7 @@ export function completeSupportOrder(boxes:Box[],coords:Vec[],order:number[],fix
 }
 
 /** 상차 순서와 목표 위치를 실행한다. 처음 싣는 동작과 재배치를 구별한다. SW_Browser_Loading_001 */
-export function simulateLoading(boxes:Box[],coords:Vec[],truck:Truck,order:number[],fixed:Record<number,Vec>={},trace=true,workspace?:Workspace):LoadingEvaluation {
+export function simulateLoading(boxes:Box[],coords:Vec[],truck:Truck,order:number[],fixed:Record<number,Vec>={},trace=true,workspace?:Workspace,spacePolicy?:SpacePolicy):LoadingEvaluation {
   const result:LoadingEvaluation={valid:true,reason:'',moves:0,mass:0,loaded:0,loadedVolume:0,totalVolume:boxes.reduce((n,b)=>n+b.size[0]*b.size[1]*b.size[2],0),coverage:0,utilization:0,compactness:0,unloadedIds:[],events:[],finalCoords:boxes.map(()=>[-1,-1,-1])};
   const fail=(reason:string)=>{result.valid=false;result.reason=reason;return result;};
   if(coords.length!==boxes.length||order.length!==boxes.length||new Set(order).size!==boxes.length||order.some(id=>!boxes.some(b=>b.id===id)))return fail('상차 순서에는 각 상자 ID가 정확히 한 번 필요합니다.');
@@ -20,6 +21,7 @@ export function simulateLoading(boxes:Box[],coords:Vec[],truck:Truck,order:numbe
   const targets=boxes.flatMap((box,i)=>coords[i][0]>=0?[{box,pos:coords[i]}]:[]);
   const layoutReason=validateLayout(targets.map(p=>p.box),targets.map(p=>p.pos),truck,fixed);
   if(layoutReason)return fail(layoutReason);
+  const depthReason=depthViolation(boxes,coords,spacePolicy);if(depthReason)return fail(depthReason);
   if(Object.entries(fixed).some(([id,p])=>{const i=boxes.findIndex(b=>b.id===+id);return i<0||p.some((v,k)=>coords[i][k]!==v);}))return fail('이미 상차한 상자의 고정 좌표를 변경할 수 없습니다.');
   let loaded:Placed[]=targets.filter(p=>fixed[p.box.id]).map(p=>({box:p.box,pos:[...p.pos]}));
   if(validateLayout(loaded.map(p=>p.box),loaded.map(p=>p.pos),truck))return fail('기존 적재 상태가 유효하지 않습니다.');
@@ -33,7 +35,7 @@ export function simulateLoading(boxes:Box[],coords:Vec[],truck:Truck,order:numbe
     if(fixed[id])continue;
     const target=targets.find(p=>p.box.id===id);if(!target)continue;
     const central=workspace&&inAisle(target.box,target.pos,truck,workspace);
-    if(centralPhase&&!central){fail('중앙 통로에 적재한 뒤 좌우 구역에 추가 상차할 수 없습니다.');break;}
+    // 중앙 이후의 측면/상부도 아래의 실제 작업자 경로 검사로 판정한다.
     // 지지 상자를 먼저 싣는 순서도 GA가 찾아야 한다. 평가기가 몰래 순서를 바꾸지 않는다.
     if(!supported(target,loaded))continue;
     const snapshot=loaded.map(p=>({box:p.box,pos:[...p.pos] as Vec})),eventCount=result.events.length,oldMoves=result.moves,oldMass=result.mass,temporary:Placed[]=[],stored:Placed[]=[];

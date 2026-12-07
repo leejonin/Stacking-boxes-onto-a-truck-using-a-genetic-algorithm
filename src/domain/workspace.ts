@@ -43,13 +43,13 @@ export function workerRoute(target: Placed, obstacles: Placed[], truck: Truck, w
   const doorLeft=(truck.width-doorWidth)/2;
   const entryY=-Math.max(box.size[1],dims[1]);
   const clear=(from:Vec,to:Vec,offset:Vec,size:Vec,hits:Set<number>)=>{
-    const min=from.map((v,i)=>Math.min(v,to[i])+offset[i]);
-    const max=from.map((v,i)=>Math.max(v,to[i])+offset[i]+size[i]);
-    if(max[1]<=0)return true;
-    if(min[0]<0||max[0]>truck.width||min[2]<0||max[2]>truck.height||max[1]>truck.depth)return false;
-    if(min[1]<=0&&(min[0]<doorLeft||max[0]>doorLeft+doorWidth||max[2]>doorHeight))return false;
+    const x=Math.min(from[0],to[0])+offset[0],y=Math.min(from[1],to[1])+offset[1],z=Math.min(from[2],to[2])+offset[2];
+    const xx=Math.max(from[0],to[0])+offset[0]+size[0],yy=Math.max(from[1],to[1])+offset[1]+size[1],zz=Math.max(from[2],to[2])+offset[2]+size[2];
+    if(yy<=0)return true;
+    if(x<0||xx>truck.width||z<0||zz>truck.height||yy>truck.depth)return false;
+    if(y<=0&&(x<doorLeft||xx>doorLeft+doorWidth||zz>doorHeight))return false;
     for(const {box:other,pos:p} of obstacles){
-      if(other.id!==box.id&&p.every((v,i)=>interval(v,other.size[i],min[i],max[i]-min[i]))){
+      if(other.id!==box.id&&p[0]<xx&&p[0]+other.size[0]>x&&p[1]<yy&&p[1]+other.size[1]>y&&p[2]<zz&&p[2]+other.size[2]>z){
         if(!blockedBy)return false;
         hits.add(other.id);
       }
@@ -82,13 +82,21 @@ export function validGaps(placed: Placed[], truck: Truck, workspace: Workspace):
   for(const [i,side] of sides.entries()){
     if(side.length&&!side.some(p=>(i===0?p.pos[0]:truck.width-p.pos[0]-p.box.size[0])<=workspace.maxGap))return false;
   }
+  const central=placed.filter(p=>inAisle(p.box,p.pos,truck,workspace));
   return placed.every(a=>[0,1].every(axis=>{
     const across=1-axis,end=a.pos[axis]+a.box.size[axis];
     let nearest=Infinity;
     for(const b of placed){
       if(a.pos[2]!==b.pos[2]||b.pos[axis]<end||!interval(a.pos[across],a.box.size[across],b.pos[across],b.box.size[across]))continue;
-      const reserved=axis===0?Math.max(0,Math.min(right,b.pos[0])-Math.max(left,end)):0;
+      // 중앙 통로로 분리된 두 측면의 상자는 같은 가로 줄의 이웃이 아니다.
+      // 이 두 상자와 같은 높이·깊이 구간에서 실제 비어 있는 중앙 폭만 작업 구역으로 본다.
+      const rowFront=Math.max(a.pos[1],b.pos[1]),rowBack=Math.min(a.pos[1]+a.box.size[1],b.pos[1]+b.box.size[1]);
+      const reservedWidth=axis===0?Math.max(0,Math.min(right,b.pos[0])-Math.max(left,end)):0;
+      const openAisle=reservedWidth>0&&!central.some(p=>p.pos[2]===a.pos[2]&&interval(p.pos[1],p.box.size[1],rowFront,rowBack-rowFront)&&interval(p.pos[0],p.box.size[0],Math.max(left,end),reservedWidth));
+      if(openAisle&&axis===0&&end<=left&&b.pos[0]>=right)continue;
+      const reserved=openAisle&&axis===0?Math.max(0,Math.min(right,b.pos[0])-Math.max(left,end)):0;
       nearest=Math.min(nearest,b.pos[axis]-end-reserved);
+      if(nearest<=workspace.maxGap)return true;
     }
     return nearest===Infinity||nearest<=workspace.maxGap;
   }));

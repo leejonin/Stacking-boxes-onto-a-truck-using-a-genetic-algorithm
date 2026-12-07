@@ -6,9 +6,9 @@ const input:Box[]=[{id:1,size:[20,20,20],weight:2,priority:1,grade:0},{id:2,size
 function engine(){const e=new Engine(structuredClone(input),truck,{...DEFAULT_SETTINGS,population:3,tournament:3,mutation:.3},DEFAULT_WEIGHTS);e.priorityUnloading=true;return e;}
 function completed(p:Individual){assert.equal(p.evaluation.loaded,2);assert.equal(p.evaluation.unloadedIds.length,0);assert.equal(p.unloading!.valid,true);assert.equal(p.unloading!.delivered,2);assert.deepEqual(p.unloadOrder,[1,2]);}
 test('빨간차 목표처럼 P1 경로를 막은 P5의 임시 이동·복귀만2회6kg 감점하고 전량하차한다',()=>{
- const e=engine(),p=e.evaluate(blocked,[],'방해 배치',false,[1,2])!;completed(p);assert.equal(p.evaluation.moves,0);assert.equal(p.unloading!.moves,2);assert.equal(p.unloading!.mass,6);assert.equal(p.score,94);
+ const e=engine(),p=e.evaluate(blocked,[],'방해 배치',false,[1,2])!;completed(p);assert.equal(p.evaluation.moves,0);assert.equal(p.unloading!.moves,2);assert.equal(p.unloading!.mass,6);assert.equal(p.score,74);
  const replay=simulate(input,p.evaluation.finalCoords,truck,true,true);assert.deepEqual(replay.events.map(x=>[x.kind,x.boxId]),[['out',2],['deliver',1],['return',2],['deliver',2]]);assert.equal(replay.delivered,2);assert.equal(replay.events[1].moves,1);assert.equal(replay.events[3].moves,2);
- const good=e.evaluate([[0,0,0],[0,20,0]],[],'자유 경로',false,[2,1])!;assert.equal(good.unloading!.moves,0);assert.equal(good.score,120);
+ const good=e.evaluate([[0,0,0],[0,20,0]],[],'자유 경로',false,[2,1])!;assert.equal(good.unloading!.moves,0);assert.equal(good.score,100);
 });
 test('같은 우선도에서 가벼운 아래 상자를 먼저 배송하며 9kg 반출·복귀를 합산한다',()=>{
  const same=input.map(b=>({...b,priority:3,weight:b.id===1?9:2}));

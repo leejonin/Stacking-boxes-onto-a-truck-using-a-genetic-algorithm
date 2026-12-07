@@ -1,0 +1,22 @@
+# SW_Browser_EvolutionView_001 — 시뮬레이션 실행 지연 수정
+
+- 버전: v0.0.0
+- 최초 작성·수정 일시: 2026-12-07 20:40:44 KST
+- 지시자: 이종인
+- 작업자: GPT-6 (Codex, 세부 모델 식별자 미확인) — 구현·검증·기록
+- 대표 기능 ID: SW_Browser_EvolutionView_001
+- 관련 기능 ID: 001 및 Evolution/Packing/EvolutionView
+- 계획: `Info/plan/2026-12-07/202635_시뮬레이션실행지연수정과배포_plan.md`
+- 상세 구현: `Info/소프트웨어/진화화면/SW_Browser_EvolutionView_001/SW_Browser_EvolutionView_001_준비상태표시.md`
+
+## 목적·변경 전후·실제 조치
+
+초기 준비 화면에 실제 평가 횟수와 세대 경과 초를 표시한다. 입력 변경은 기존 start의 resolveBoxInput을 통해 반영하며 값을 바꾸고 다시 생성 버튼을 누르지 않아도 된다. 탐색 한도와 물리적으로 불가능한 계수의 메시지를 구분하고 오류 후 초기화·정상 재시작을 확인했다.
+
+## 실제 검증
+
+격리 src/tests 복사본에서 129개 전체 회귀 통과(실패·취소·스킵0,172210.5204ms), 관련33개 통과, 신규 실행제어2개 통과. production빌드 통과. 기본값의 세대 진행, 24개 변경 입력 완료, 정지/재시작 및 30초 미완료 원인을 실제 UI에서 확인했다. 로그는 artifacts/runfix-20261207/regression.log, targeted.log, run-start.log, build.log에 보존했다. 입력 데이터는 생성한 가상 상자이며 메인 데이터·외부 저장소 쓰기는 없다.
+
+## 남은 한계·환경·Git
+
+100개/seed731/집단4는 최대90개 적재에서 한도에 도달했다. 해당 조건이 물리적으로 불가능한지는 확정하지 않는다. 관련 문제는 SW_Browser_Packing_Unresolved_004와 SW_Browser_Evolution_Bug_009로 구분한다. Windows/Node24.18.0/npm11.16.0/TypeScript5.9.3/tsx4.20.6/React19.2.0/Vite7.2.2. Git push와 Pages 배포는 사용자 승인 범위이며 실제 원격 결과는 계획에 추가한다.
