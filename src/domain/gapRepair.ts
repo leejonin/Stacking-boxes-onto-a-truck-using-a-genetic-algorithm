@@ -25,4 +25,3 @@ export function* repairGapSteps(boxes:Box[],coords:Vec[],t:Truck,w:Workspace,fix
  }
  return validGaps(ps,t,w)?ps.map(p=>p.pos):null;
 }
-

@@ -55,4 +55,3 @@ test('간격 복구는 받침과 의존 상자를 함께 이동하고 고정 좌
  const fixed={1:coords[0]},repaired=drain(repairGapSteps(boxes,coords,truck,workspace,fixed));assert.ok(repaired);assert.deepEqual(repaired[0],coords[0]);assert.equal(repaired[1][1]-coords[1][1],repaired[2][1]-coords[2][1]);assert.deepEqual(coords,original);
  assert.equal(drain(repairGapSteps(boxes,coords,truck,workspace,{1:coords[0],2:coords[1],3:coords[2]})),null);
 });
-
