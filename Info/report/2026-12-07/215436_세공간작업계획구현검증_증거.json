@@ -1,0 +1,93 @@
+{
+  "version": "0.0.3",
+  "time": "2026-12-07 21:54:36 KST",
+  "baselineCommit": "efa6ff697f165126a991b80457173c45f30bef6d",
+  "sourceHashes": {
+    "src/domain/logistics.ts": "56311a1069feeeafa5bde5071a765cf621396c0cf1d5eb91144dd452cc75d794",
+    "src/simulation/logisticsLoading.ts": "f8cb9fbf138e9765b6cb756b01cef408de5c2f1d244627a57981f585e5c0d23b",
+    "src/domain/model.ts": "d70cf586eb1c483ffa1cdeee854e875fce906276664cede391e44a4f543f7e7f",
+    "src/domain/workspace.ts": "dc781381203d291c104d0cc304efe9dfa31b0f28d3276432e3993af403fe8838",
+    "src/domain/accessiblePacking.ts": "ff0dceea96a7f48feadd1b044025d2e90b946d202a2204411e9fab35b8d26e84",
+    "src/ga/engine.ts": "706d4846df1149afb06675aa0119fe025b69d0a9ee9ed65bca6f66f369b9f278",
+    "src/ga/partialRepair.ts": "63b3a2f10198cd38c57f3569bf614d6bfc2cd42cc58e320eebb4f4fce01fb6eb",
+    "src/simulation/priorityUnload.ts": "b18fe4f29b85173183f577995acd484ad4954a1f04fbdc6bbe803551344b615a",
+    "src/simulation/arrival.ts": "c8f4545439347664438fd0f77a3b2a997f083c1bc976f7baae24406da279cbe9",
+    "src/scene/TruckView.tsx": "842dcbd0dc8ced610cb2d38e8102e133ba23440f68b015076cd4c854b2565707",
+    "src/ui/App.tsx": "de13223693f03b54452103012776d996d2286f24a0825084013ba8bcf64cf764",
+    "src/export/report.ts": "e8abf8477dc39aeea71efe467732c8867ddefd95223004ebad3243eae51eed07"
+  },
+  "validation": {
+    "fullRegression": {
+      "tests": 136,
+      "passed": 136,
+      "failed": 0,
+      "elapsedMs": 185564.7174
+    },
+    "supplementalLogistics": {
+      "tests": 8,
+      "passed": 8,
+      "failed": 0,
+      "includesOneAdditionalRegression": true
+    },
+    "uniqueTests": 137,
+    "build": "passed",
+    "bundleWarning": "Existing >500kB JS warning remains",
+    "finalReview": {
+      "integrationAndLogistics": 11,
+      "passed": 11,
+      "gateAndLogistics": 15,
+      "gatePassed": 15,
+      "changes": "보관 비트 변이 표시와 잔여 보관 개체 완료 제외"
+    },
+    "finalBuildSeconds": 2.2
+  },
+  "ui": {
+    "default20": {
+      "seed": 731,
+      "population": 6,
+      "generations": 2,
+      "completed": true
+    },
+    "changed24": {
+      "seed": 2026,
+      "population": 6,
+      "generations": 2,
+      "score": -478.2,
+      "delivered": 24,
+      "handlingMoves": 25,
+      "bufferedBox": 15,
+      "stagingStep": 1,
+      "otherLoadingStep": 2,
+      "retrievalStep": 18,
+      "storageRemainingAtEnd": 0,
+      "zipVerified": true
+    },
+    "hundred": {
+      "seed": 731,
+      "population": 4,
+      "generations": 2,
+      "completedGenerations": 0,
+      "ready": 0,
+      "maxPlaced": 99,
+      "limitSeconds": 30,
+      "pauseResumeVerified": true
+    },
+    "restart20": {
+      "seed": 2026,
+      "population": 6,
+      "generations": 2,
+      "completed": true,
+      "score": -228.4
+    },
+    "sequential": {
+      "arrived": 2,
+      "loaded": 2,
+      "waiting": 0,
+      "storage": 0
+    },
+    "consoleErrors": 0
+  },
+  "implementationPush": false,
+  "deployed": false,
+  "modifiedAt": "2026-12-07 21:58:54 KST"
+}
