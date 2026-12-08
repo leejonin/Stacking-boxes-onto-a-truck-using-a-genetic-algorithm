@@ -1,10 +1,11 @@
 import type {Box,Truck,Vec,MoveEvent} from './model';
 import type {Placed} from './packing';
 import type {Workspace} from './workspace';
+import type {ConveyorConfig,ConveyorLayout} from './conveyor';
 
-export type Zone='supply'|'storage'|'truck'|'delivered';
-export interface WorkPlan {version:1;pickupOrder:number[];bufferIds:number[]}
-export interface SupplyLayout {origin:Vec;width:number;depth:number;positions:Record<number,Vec>;aisleX:number;pitchY:number}
+export type Zone='pending'|'supply'|'conveyor'|'storage'|'truck'|'delivered';
+export interface WorkPlan {version:1;pickupOrder:number[];bufferIds:number[];optionalBufferIds?:number[];conveyor?:ConveyorConfig}
+export interface SupplyLayout {origin:Vec;width:number;depth:number;positions:Record<number,Vec>;aisleX:number;pitchY:number;conveyor?:ConveyorLayout}
 export interface LogisticsState {zone:Zone;pos:Vec|null}
 export interface TransportPath {boxPath:Vec[];workerPath:Vec[]}
 
@@ -13,7 +14,7 @@ export function repairWorkPlan(order:number[],plan?:WorkPlan,fixed:Record<number
  const selected=new Set(plan?.bufferIds.filter(id=>order.includes(id)&&!fixed[id])??[]);
  const staged=[...(plan?.pickupOrder??order).filter(id=>selected.has(id)),...order.filter(id=>selected.has(id))];
  const unique=[...new Set(staged)];
- return {version:1,bufferIds:unique,pickupOrder:[...unique,...order.filter(id=>!selected.has(id))]};
+ return {version:1,...(plan?.conveyor?{conveyor:plan.conveyor,optionalBufferIds:plan.optionalBufferIds}:{}),bufferIds:unique,pickupOrder:[...unique,...order.filter(id=>!selected.has(id))]};
 }
 
 /** 모든 후보가 공유하는 결정적 바닥 공급 배치. 행 사이와 구역 오른쪽에 운반 통로를 둔다. */
@@ -92,7 +93,7 @@ export function connectTransport(box:Box,endpoint:Vec,target:Vec,inner:Vec[],dir
 
 /** 이벤트의 단일 상태 원장. 출발 상태가 맞지 않는 기록은 정상 재생으로 인정하지 않는다. */
 export function replayLogistics(boxes:Box[],supply:SupplyLayout,events:MoveEvent[],fixed:Record<number,Vec>={},step=events.length):Map<number,LogisticsState> {
- const state=new Map(boxes.map(b=>[b.id,{zone:fixed[b.id]?'truck':'supply',pos:fixed[b.id]??supply.positions[b.id]} as LogisticsState]));
+ const state=new Map(boxes.map(b=>[b.id,{zone:fixed[b.id]?'truck':supply.conveyor?'pending':'supply',pos:fixed[b.id]??(supply.conveyor?null:supply.positions[b.id])} as LogisticsState]));
  for(const e of events.slice(0,step)){
   if(!e.fromZone||!e.toZone)continue;
   const current=state.get(e.boxId);if(!current||current.zone!==e.fromZone)throw Error(`상자 #${e.boxId} 출발 구역 불일치`);

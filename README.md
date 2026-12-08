@@ -1,8 +1,10 @@
 # Stacking boxes onto a truck using a genetic algorithm
 
-Version / 현재 버전: v0.0.5
+Version / 현재 버전: v0.0.6
 
 ## English
+
+v0.0.6 adds seeded FIFO conveyor supply, visible simulation error codes, and 100-generation rounds. Qualifying individuals scoring at least 100 seed the next round with 40 additional boxes; a round without a qualifying individual stops.
 
 v0.0.5 generates complete initial populations for the 100-box seed 731 case and advances to later generations under the same loading, priority unloading, worker, gap and finite storage constraints. It includes the separate supply area and optional staging introduced in v0.0.3.
 
@@ -17,6 +19,8 @@ Unfinished generations have a 30-second search limit, excluding user pauses. Pro
 Uploaded by: OpenAI / GPT-6 (exact model variant unavailable). Upload date: 2026-12-08 KST.
 
 ## 한국어
+
+v0.0.6은 컨베이어 선두부터 처리하는 순차 공급, 오류 코드 표시, 100세대 회차를 추가했습니다. 100점 이상 개체를 다음 회차의 초기 부모로 계승하고 상자 40개를 추가합니다. 기준 개체가 없으면 해당 회차를 종료합니다.
 
 v0.0.5는 100개·seed731에서 첫 집단과 후속 세대의 전량 상차·우선순 전량 하차를 확인했습니다. 기존 작업자·간격·깊이·유한 보관장 조건을 유지하며, v0.0.3의 별도 공급 공간과 선택적 보관·재투입을 함께 제공합니다.
 
@@ -194,3 +198,16 @@ v0.0.3 당시 100개/seed731은 첫 세대를 만들지 못했습니다. 아래 
 ## v0.0.5 공개 환경의 후속 세대 계산 보완
 
 공개 브라우저의100개·집단50 실행에서 다음 세대가30초 한도에 도달한 경우를 추가 보완했습니다. 상차 작업은 후보마다 실제 실행하며, 이미 전량 하차를 검증한 동일 상자 속성·최종 좌표·짐칸·작업 공간의 하차 수치만 제한된 캐시에 보존합니다. 우선도·중량·공간이 바뀌면 다른 상태로 검사하고 후보 평가 횟수는 그대로 집계합니다. 큰 집단의 새 배치 재생성 빈도를 제한하고, 실패한 새 배치는 한 번 더 대체 후보로 검사합니다.
+
+
+## v0.0.6 컨베이어 공급·100세대 회차
+
+기본 입력은 20개입니다. 생성 대기 상자는 아직 공간을 점유하지 않으며 생성 플랫폼에서 하나씩 생성된 뒤 벨트를 따라 탑차 쪽으로 이동합니다. 동일 입력 seed의 도착 순서는 모든 개체가 공유합니다. 개체는 선두 상자를 직접 적재하거나 유한 임시 보관 구역에 놓고 이후 회수합니다. 미도착 받침 때문에 적재할 수 없으면 보관 후 지지를 다시 검사합니다. 컨베이어는 임시 보관 구역 뒤에 있으며 ‘상차 재생’에서 실제 경로를 재생합니다. 기존 바닥 공급은 컨베이어 선택을 끄면 사용할 수 있습니다.
+
+자동 회차는 100세대로 고정합니다. 회차 중 기록한 100점 이상 개체를 최대 집단 크기만큼 보존하고 다음 회차 초기 후보의 부모로 사용합니다. 기록된 후보 중 100점 개체 하나를 선정하여 기존 상자의 적재 좌표를 확정하고, 새 40개만 공급합니다. 회차 중 기존 확정 좌표는 유지합니다. 새 상자는 40개씩 지급하며 누적 400개 상한에서는 남은 수만 지급합니다. 100세대 동안 기준 개체가 없으면 추가 지급 없이 종료합니다. 점수식은 100−하차 재이동 비용을 유지합니다.
+
+화면의 오류 영역에서 코드·발생 단계·설명·상세를 확인할 수 있습니다. `SIM_INPUT_INVALID`, `SIM_SEARCH_EXHAUSTED`, `SIM_WORKER_CRASH`, `SIM_ASSET_LOAD`, `SIM_LOGISTICS_STATE`, `SIM_STORAGE_BLOCKED`, `SIM_RUNTIME`, `SIM_WEBGL_INIT`, `SIM_NEXT_ROUND_SEARCH_INCOMPLETE`를 구분합니다. 기준 미달 종료는 정상 종료 안내 `SIM_ROUND_SCORE_BELOW_100`입니다.
+
+컨베이어 원본 GLB는 지정된 SmartFactory 에셋의 복사본입니다. 내장 저작권 메타데이터는 Innerscene Corp의 CC0 1.0 공개를 명시합니다. 원본 파일을 보존하고 장면에 포함된 장식 상자만 렌더링에서 제외합니다. 모델의 벨트 폭·높이·방향을 계산 좌표에 맞춥니다.
+
+전량 적재 가능성과 정해진 도착 순서·유한 보관장에서 모든 운반을 실행할 수 있는지는 별도 조건입니다. 신규 FIFO 모드의 모든 입력에서 탐색 완료를 보장하지 않습니다. 미완성 세대는 승인하지 않고 마지막 완료 회차와 원인을 표시합니다. v0.0.5의 100개 고정 입력 검증은 기존 공급 규칙의 결과입니다.

@@ -14,6 +14,7 @@ import {accessiblePackSteps} from '../domain/accessiblePacking';
 import {cohortPackSteps} from '../domain/cohortPacking';
 import {depthViolation,impossibleDepth,validateSpacePolicy,type SpacePolicy} from '../domain/spacePolicy';
 import {partialRepairSteps,repairScope,effectiveMutation} from './partialRepair';
+import {conveyorPlan,conveyorLoadingOrder,conveyorSpatialOrder,type ConveyorConfig} from '../domain/conveyor';
 
 /** 후보 탐색 한도 내에서 전체 집단을 구성하지 못한 경우. */
 export class GenerationSearchExhaustedError extends Error {}
@@ -28,17 +29,19 @@ export class Engine {
   private unloadCache=new Map<string,NonNullable<Individual['unloading']>>();
   private *allocationCandidate():Generator<void,ReturnType<typeof workspacePack>,void>{
     if(this.workspace&&this.spacePolicy&&this.boxes.length>=50&&!Object.keys(this.fixed).length){
-      const candidate=yield* cohortPackSteps(this.boxes,this.truck,this.rng,this.workspace,this.spacePolicy);
+      const candidate=yield* cohortPackSteps(this.boxes,this.truck,this.rng,this.workspace,this.spacePolicy,64,this.conveyor?.order.slice().reverse());
       if(candidate)return candidate;
     }
     return yield* accessiblePackSteps(this.boxes,this.truck,this.rng,this.fixed,this.workspace,this.spacePolicy);
   }
   private *regenerationCandidate():Generator<void,ReturnType<typeof workspacePack>|null,void>{
     if(this.population.length&&this.workspace&&this.spacePolicy&&this.boxes.length>=50&&this.settings.population>8&&!Object.keys(this.fixed).length)
-      return yield* cohortPackSteps(this.boxes,this.truck,this.rng,this.workspace,this.spacePolicy,8);
+      return yield* cohortPackSteps(this.boxes,this.truck,this.rng,this.workspace,this.spacePolicy,8,this.conveyor?.order.slice().reverse());
     return yield* this.allocationCandidate();
   }
   seedLayout:Vec[]|undefined;
+  conveyor?:ConveyorConfig;
+  roundSeeds:Individual[]=[];
   workspaceSeed?:{coords:Vec[];loadOrder:number[]};
   requireFullAllocation=false;
   priorityUnloading=false;
@@ -87,7 +90,7 @@ export class Engine {
     const repair=()=>this.workspace?{...workspacePack(this.boxes,this.truck,this.workspace,this.rng,this.fixed),repaired:true}:this.rescuePack(coords);
     const result=this.spacePolicy?{coords,repaired:false,loadOrder}:useRepair?(validateLayout(this.boxes,coords,this.truck,this.fixed)?repair():{coords,repaired:false,loadOrder:this.boxes.map((b,i)=>({id:b.id,back:coords[i][1]+b.size[1],z:coords[i][2]})).sort((a,b)=>b.back-a.back||a.z-b.z).map(b=>b.id)}):pack(this.boxes,this.truck,this.rng,coords,this.fixed,true,this.requireFullAllocation);
     if(!result)return null;
-    const workPlan=this.spacePolicy&&this.workspace?{version:1 as const,pickupOrder:[...loadOrder],bufferIds:this.boxes.filter((box,i)=>{if(this.fixed[box.id])return false;const parent=i<cut?a:b,held=!!parent.workPlan?.bufferIds.includes(box.id),change=this.rng.next()<mutation;if(change)mutated=true;return change?!held:held;}).map(b=>b.id)}:undefined;
+    const workPlan=this.spacePolicy&&this.workspace?{version:1 as const,pickupOrder:[...loadOrder],bufferIds:this.boxes.filter((box,i)=>{if(this.fixed[box.id])return false;const parent=i<cut?a:b,held=!!(parent.workPlan?.optionalBufferIds??parent.workPlan?.bufferIds)?.includes(box.id),change=this.rng.next()<mutation;if(change)mutated=true;return change?!held:held;}).map(b=>b.id)}:undefined;
     if(workPlan){const staged=workPlan.bufferIds;workPlan.pickupOrder=[...staged,...loadOrder.filter(id=>!staged.includes(id))];}
     return {...result,loadOrder,workPlan,...(useRepair?{repairOrder:result.loadOrder}:{}),parents:cross?[a.id,b.id]:[a.id],operation:(cross?(mutated?'교차·변이':'교차'):(mutated?'변이':'선택 복제'))+(useRepair&&result.repaired?'·구획 복구':'')};
   }
@@ -101,13 +104,22 @@ export class Engine {
     if(alternative.coords.filter(p=>p[0]>=0).length>original.coords.filter(p=>p[0]>=0).length){return alternative;}return original;
   }
   /** 전량 상차를 검증한 뒤 웹 목적에서는 고정 우선도 순 하차 비용으로 평가한다. */
-  *evaluateSteps(coords:Vec[],parents:string[],operation:string,repaired:boolean,loadOrder=this.boxes.map(b=>b.id),workPlan?:WorkPlan):Generator<void,Individual|null,void> {
+  *evaluateSteps(coords:Vec[],parents:string[],operation:string,repaired:boolean,loadOrder=this.boxes.map(b=>b.id),workPlan?:WorkPlan,preferArrival=true):Generator<void,Individual|null,void> {
     if(this.evaluations>=this.evaluationLimit)throw new EvaluationBudgetExhaustedError('후보 평가 예산을 사용했습니다.');
     this.evaluations++;
+    const preferredOrder=loadOrder,preferredPlan=workPlan;
+    if(this.conveyor&&this.workspace){const optional=workPlan?.optionalBufferIds??(workPlan?.conveyor?[]:workPlan?.bufferIds??[]);if(preferArrival)loadOrder=conveyorLoadingOrder(this.boxes,coords,this.conveyor,this.fixed,optional);workPlan=conveyorPlan(loadOrder,this.conveyor,workPlan,this.fixed);}
     if((this.requireFullAllocation||this.priorityUnloading)&&!completeSupportOrder(this.boxes,coords,loadOrder,this.fixed))return null;
     if(this.spacePolicy&&this.workspace)workPlan??={version:1,pickupOrder:[...loadOrder],bufferIds:[]};
     const {events:_,...evaluation}=workPlan&&this.workspace?simulateLogisticsLoading(this.boxes,coords,this.truck,loadOrder,this.fixed,false,this.workspace,this.spacePolicy,workPlan):simulateLoading(this.boxes,coords,this.truck,loadOrder,this.fixed,false,this.workspace,this.spacePolicy);
-    if(!evaluation.valid){if(this.workspace)this.constraintReason=evaluation.reason;return null;}
+    if(!evaluation.valid){if(this.workspace)this.constraintReason=evaluation.reason;
+      // 즉시 적재가 뒤쪽 접근을 막으면 부모의 공간 순서를 보관 작업으로 실현해 본다. 별도 후보 평가로 집계한다.
+      if(this.conveyor&&this.workspace&&preferArrival){
+        if(loadOrder.some((id,i)=>id!==preferredOrder[i])){const candidate=yield* this.evaluateSteps(coords,parents,operation+'·보관 순서 복구',repaired,preferredOrder,preferredPlan,false);if(candidate)return candidate;}
+        const restored=conveyorSpatialOrder(this.boxes,coords,this.conveyor,this.truck,this.workspace,this.fixed);
+        if(restored&&restored.some((id,i)=>id!==loadOrder[i])&&restored.some((id,i)=>id!==preferredOrder[i]))return yield* this.evaluateSteps(coords,parents,operation+'·접근 순서 복구',repaired,restored,preferredPlan,false);
+      }
+      return null;}
     this.allocationProgress.mostLoaded=Math.max(this.allocationProgress.mostLoaded,evaluation.loaded);
     if((this.requireFullAllocation||this.priorityUnloading)&&evaluation.loaded!==this.boxes.length)return null;
     // 보관 선택이 달라도 최종 좌표·상자 속성·작업 공간이 같으면 하차 물리는 같다.
@@ -159,7 +171,12 @@ export class Engine {
       const initialReuse=!!this.spacePolicy&&!hasParents&&next.length>0&&(attempts%3===0||largePopulation&&next.length>=4);
       const initialSeed=initialReuse?next[(attempts-1)%next.length]:undefined;
       if(initialReuse)this.searchMetrics.seedCopies++;
-      const workspaceCandidate=this.spacePolicy&&(!hasParents||attempts%(largePopulation?25:3)===0)?(initialSeed?{coords:initialSeed.coords.map(p=>[...p] as Vec),loadOrder:[...initialSeed.loadOrder],repaired:false}:yield* this.regenerationCandidate()):this.workspace&&(!hasParents||attempts%3===0)
+      const roundSeed=!hasParents?this.roundSeeds[(attempts-1)%this.roundSeeds.length]:undefined;
+      // 계승 좌표부터 추가 상자를 배치한다. 반복 실패 시 미확정 부모 좌표 일부만 변이하고 실제 확정 좌표는 유지한다.
+      const mutable=roundSeed?this.rng.shuffle(this.boxes.slice(0,roundSeed.coords.length).filter(b=>!this.fixed[b.id])):[];
+      const released=new Set(attempts>8?mutable.slice(0,Math.min(mutable.length,1+Math.floor((attempts-9)/4))).map(b=>b.id):[]);
+      const inherited=roundSeed?(initialSeed?{coords:initialSeed.coords.map(p=>[...p] as Vec),loadOrder:[...initialSeed.loadOrder],repaired:false}:yield* accessiblePackSteps(this.boxes,this.truck,this.rng,{...Object.fromEntries(this.boxes.slice(0,roundSeed.coords.length).filter(b=>!released.has(b.id)).map(b=>[b.id,roundSeed.coords[this.boxes.indexOf(b)]])),...this.fixed},this.workspace,this.spacePolicy,this.conveyor?.order)):null;
+      const workspaceCandidate=roundSeed?inherited:this.spacePolicy&&(!hasParents||attempts%(largePopulation?25:3)===0)?(initialSeed?{coords:initialSeed.coords.map(p=>[...p] as Vec),loadOrder:[...initialSeed.loadOrder],repaired:false}:yield* this.regenerationCandidate()):this.workspace&&(!hasParents||attempts%3===0)
         ? (!hasParents&&this.workspaceSeed&&attempts%2===1?{...this.workspaceSeed,repaired:false}:workspacePack(this.boxes,this.truck,this.workspace,this.rng,this.fixed))
         : null;
       const child=hasParents&&!workspaceCandidate?this.offspring(parents):null;
@@ -170,20 +187,20 @@ export class Engine {
       if(rescue)this.partitionMode=true;
       const candidate=workspaceCandidate??(hasParents?child:rescue?this.rescuePack():(yield* packSteps(this.boxes,this.truck,this.rng,attempts===1?this.seedLayout:undefined,this.fixed,true,mustLoad,mustLoad)));
       if(candidate) {
-        const workPlan=child?.workPlan??(this.spacePolicy&&this.workspace?{version:1 as const,pickupOrder:[...(candidate.loadOrder??this.boxes.map(b=>b.id))],bufferIds:[] as number[]}:undefined);
+        const workPlan=roundSeed?.workPlan?repairWorkPlan(candidate.loadOrder??this.boxes.map(b=>b.id),roundSeed.workPlan,this.fixed):child?.workPlan??(this.spacePolicy&&this.workspace?{version:1 as const,pickupOrder:[...(candidate.loadOrder??this.boxes.map(b=>b.id))],bufferIds:[] as number[]}:undefined);
         if(workPlan&&!child&&(attempts%4===0||largePopulation&&initialReuse&&attempts%2===0)){const mutable=workPlan.pickupOrder.filter(id=>!this.fixed[id]),id=mutable[largePopulation&&initialReuse?(attempts*7)%mutable.length:1];if(id!==undefined){workPlan.bufferIds=[id];workPlan.pickupOrder=[id,...workPlan.pickupOrder.filter(n=>n!==id)];}}
         this.allocationProgress.mostLoaded=Math.max(this.allocationProgress.mostLoaded,candidate.coords.filter(p=>p[0]>=0).length);
-        let p=yield* this.evaluateSteps(candidate.coords,child?.parents??[],child?.operation??(initialReuse?'초기 유효 배치 계승':rescue?'초기 구획 배치':'초기 무작위'),candidate.repaired,child?.loadOrder??candidate.loadOrder??this.rng.shuffle(this.boxes.map(b=>b.id)),workPlan);
+        let p=yield* this.evaluateSteps(candidate.coords,roundSeed?[roundSeed.id]:child?.parents??[],roundSeed?'100점 회차 계승·40개 추가':child?.operation??(initialReuse?'초기 유효 배치 계승':rescue?'초기 구획 배치':'초기 무작위'),candidate.repaired,child?.loadOrder??candidate.loadOrder??this.rng.shuffle(this.boxes.map(b=>b.id)),workPlan);
         // 완전 적재가 가능한 좌표라면 순서 유전자 복구도 시도한다. 평가기는 주어진 순서를 그대로 실행한다.
         if(!p&&mustLoad&&candidate.coords.every(v=>v[0]>=0)){
           const order=child?.repairOrder??loadingOrder(this.boxes,candidate.coords,this.truck,this.fixed)??(this.priorityUnloading&&!Object.keys(this.fixed).length?dependencyLoadingOrder(this.boxes,candidate.coords):null);
           if(order){
             const aisleById=new Map(this.workspace?this.boxes.map((box,i)=>[box.id,inAisle(box,candidate.coords[i],this.truck,this.workspace!)]):[]);
             const sorted=this.spacePolicy?order.filter(id=>!this.fixed[id]):order.filter(id=>!this.fixed[id]).sort((a,b)=>Number(aisleById.get(a)??false)-Number(aisleById.get(b)??false));
-            p=yield* this.evaluateSteps(candidate.coords,child?.parents??[],`${child?.operation??'초기 무작위'}·상차순서 복구`,candidate.repaired,[...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...sorted],workPlan?repairWorkPlan([...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...sorted],workPlan,this.fixed):undefined);
+            p=yield* this.evaluateSteps(candidate.coords,roundSeed?[roundSeed.id]:child?.parents??[],`${roundSeed?'100점 회차 계승':child?.operation??'초기 무작위'}·상차순서 복구`,candidate.repaired,[...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...sorted],workPlan?repairWorkPlan([...this.boxes.filter(b=>this.fixed[b.id]).map(b=>b.id),...sorted],workPlan,this.fixed):undefined);
           }
         }
-        if(!p&&this.spacePolicy&&!(!hasParents&&next.length>0&&this.boxes.length>=50&&this.settings.population>8)&&(!hasParents||!!child)){
+        if(!p&&!roundSeed&&this.spacePolicy&&!(!hasParents&&next.length>0&&this.boxes.length>=50&&this.settings.population>8)&&(!hasParents||!!child)){
           this.searchMetrics.repairCandidates++;
           const scope=repairScope(this.boxes,candidate.coords,this.truck,this.fixed,this.spacePolicy,this.workspace,child?.loadOrder??candidate.loadOrder);
           // 위반 범위에 해당하는 부모의 실제 유효 좌표를 먼저 복원한다.

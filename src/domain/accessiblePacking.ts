@@ -66,7 +66,7 @@ export function gapWitness(placed:Placed[],known:Box[],truck:Truck,workspace:Wor
 }
 
 /** 안쪽 좌우 선호 후 중앙과 좌우/상부를 다시 채운다. fixed는 절대 이동하지 않는다. */
-export function* accessiblePackSteps(boxes:Box[],truck:Truck,rng:Random,fixed:Record<number,Vec>={},workspace?:Workspace,policy?:SpacePolicy):Generator<void,{coords:Vec[];loadOrder:number[];repaired:boolean},void> {
+export function* accessiblePackSteps(boxes:Box[],truck:Truck,rng:Random,fixed:Record<number,Vec>={},workspace?:Workspace,policy?:SpacePolicy,arrivalOrder?:number[]):Generator<void,{coords:Vec[];loadOrder:number[];repaired:boolean},void> {
  const placed:Placed[]=boxes.filter(b=>fixed[b.id]).map(box=>({box,pos:[...fixed[box.id]] as Vec}));
  const coords=new Map(placed.map(p=>[p.box.id,p.pos])),loadOrder=placed.map(p=>p.box.id);
  let regions=freeRegions(placed,truck);
@@ -75,6 +75,7 @@ export function* accessiblePackSteps(boxes:Box[],truck:Truck,rng:Random,fixed:Re
  if(mode<.25){if(policy&&boxes.length>=50){const rank=new Map(priorityOrder(boxes).reverse().map((b,i)=>[b.id,i]));pending.sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!);}else pending.sort((a,b)=>b.priority-a.priority||b.weight-a.weight);}
  else if(mode<.5)pending.sort((a,b)=>b.size[0]*b.size[1]-a.size[0]*a.size[1]||b.size[2]-a.size[2]);
  else if(mode<.65)pending.sort((a,b)=>b.size[1]-a.size[1]||b.size[0]-a.size[0]);
+ if(arrivalOrder){const rank=new Map(arrivalOrder.map((id,i)=>[id,i]));pending.sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!);}
  // 나머지는 shuffle을 유지하여 같은 세 가지 배치만 반복 생성하지 않는다.
  // 성공할 때마다 미적재가 하나 줄어든다. 중앙 적재 후에도 동일 검사로 측면을 재방문한다.
  for(let pass=0;pass<boxes.length;pass++){

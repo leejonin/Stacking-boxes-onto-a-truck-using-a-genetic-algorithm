@@ -8,8 +8,8 @@ import {depthViolation,type SpacePolicy} from './spacePolicy';
 
 /** 같은 하드 제약 아래 배송 순서가 가까운 상자의 받침 열을 안쪽부터 배치한다.
  * 입력 치수와 seed로 매번 생성하며 실제 전량 상하차는 Engine이 별도로 검증한다. */
-export function* cohortPackSteps(boxes:Box[],truck:Truck,rng:Random,workspace:Workspace,policy:SpacePolicy,maxTrials=64):Generator<void,{coords:Vec[];loadOrder:number[];repaired:boolean}|null,void>{
- const rank=new Map(priorityOrder(boxes).map((b,i)=>[b.id,i]));
+export function* cohortPackSteps(boxes:Box[],truck:Truck,rng:Random,workspace:Workspace,policy:SpacePolicy,maxTrials=64,rankOrder?:number[]):Generator<void,{coords:Vec[];loadOrder:number[];repaired:boolean}|null,void>{
+ const rank=new Map((rankOrder??priorityOrder(boxes).map(b=>b.id)).map((id,i)=>[id,i]));
  for(let trial=0;trial<maxTrials;trial++){
   yield;
   const heightLimit=Math.min(truck.height,[workspace.workerHeight-10,workspace.workerHeight+10,workspace.workerHeight+30,truck.height][Math.floor(trial/5)%4]);
