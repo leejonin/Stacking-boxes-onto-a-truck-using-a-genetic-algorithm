@@ -72,5 +72,42 @@
   },
   "assetLicense": "embedded CC0 1.0, Innerscene Corp",
   "defaultFlow": "20 boxes, 100 generations; 100-point seed; 60 boxes, two subsequent complete generations of 50 individuals",
-  "deploy": "pending"
+  "deploy": "success",
+  "sourceCommit": "5485dcb6a194e7e6055c0d21f74fe25e40707686",
+  "pagesCommit": "0468decf307bcbab062eaebb4c503aa918d332b9",
+  "pagesRun": 48003510859,
+  "localUI": {
+    "completedGeneration": 106,
+    "boxes": 60,
+    "population": 50,
+    "loadingStart": {
+      "truck": 20,
+      "pending": 40
+    },
+    "loadingEnd": {
+      "truck": 60,
+      "pending": 0,
+      "storage": 0,
+      "conveyor": 0
+    },
+    "consoleErrors": []
+  },
+  "deploymentVerifiedAt": "2026-12-08 15:50:50 KST",
+  "publicUI": {
+    "generation": 3,
+    "boxes": 20,
+    "population": 50,
+    "loadingEnd": {
+      "truck": 20,
+      "pending": 0,
+      "storage": 0,
+      "conveyor": 0
+    },
+    "consoleErrors": []
+  },
+  "publicAssets": {
+    "main": "index-Ci_YkLKm.js",
+    "worker": "evolution-BI7SqynS.js",
+    "conveyor": "belt-conveyor-straight-C8xb5cq_.glb"
+  }
 }
